@@ -1,0 +1,21 @@
+DERS RAPORU - ANDROID PROJESI
+
+Bu klasor, Ders Raporu uygulamasinin bagimsiz Android (APK) projesidir.
+Claude hesabi gerekmez; veriler telefonda saklanir, Word dosyasi
+telefonun Indirilenler klasorune kaydedilir. Android 10 ve uzeri.
+
+APK'YI URETMENIN IKI YOLU
+
+1) GitHub (onerilen, bilgisayara kurulum yok)
+   Bu klasoru bir GitHub deposuna yukleyin. Depodaki .github/workflows/apk.yml
+   dosyasi APK'yi GitHub'in sunucularinda otomatik derler.
+   Actions sekmesi > en son calisma > "DersRaporu-apk" dosyasini indirin.
+
+2) Android Studio
+   Android Studio'yu kurun > Open > bu klasoru secin > ust menuden
+   Build > Build App Bundle(s) / APK(s) > Build APK(s).
+   APK: app/build/outputs/apk/
+
+TELEFONA KURULUM
+   APK dosyasini telefona atin (WhatsApp, kablo, Drive), dokunun,
+   "Bilinmeyen uygulamalara izin ver" sorusuna izin verin.
