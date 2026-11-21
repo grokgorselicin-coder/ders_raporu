@@ -6,9 +6,12 @@ android {
         applicationId 'com.dersraporu.app'
         minSdk 29
         targetSdk 34
-        versionCode 1
-        versionName '1.0'
+        versionCode (System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger()
+        versionName '1.1'
     }
-    buildTypes { release { minifyEnabled false; signingConfig signingConfigs.debug } }
+    signingConfigs {
+        sabit { storeFile file('dersraporu.jks'); storePassword 'dersraporu'; keyAlias 'dersraporu'; keyPassword 'dersraporu' }
+    }
+    buildTypes { release { minifyEnabled false; signingConfig signingConfigs.sabit } }
     compileOptions { sourceCompatibility JavaVersion.VERSION_1_8; targetCompatibility JavaVersion.VERSION_1_8 }
 }
