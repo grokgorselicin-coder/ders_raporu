@@ -130,7 +130,7 @@ textarea.in{padding:12px 14px;min-height:110px;resize:vertical;line-height:1.45}
 .ph{position:relative;aspect-ratio:1;border-radius:16px;overflow:hidden;background:var(--soft);animation:pop .4s both}
 .ph img{width:100%;height:100%;object-fit:cover}
 .ph .x{position:absolute;top:4px;right:4px;background:rgba(0,0,0,.55);color:#fff;width:34px;height:34px;border-radius:10px}
-.phadd{aspect-ratio:1;border-radius:16px;border:2.5px dashed var(--line);display:grid;place-items:center;color:var(--mute);font-weight:800;font-size:13px;text-align:center;position:relative}
+.phadd{aspect-ratio:1;border-radius:16px;border:2.5px dashed var(--line);display:flex;flex-direction:column;gap:4px;align-items:center;justify-content:center;color:var(--mute);font-weight:800;font-size:13px;text-align:center;position:relative}
 .phadd input{position:absolute;inset:0;opacity:0;cursor:pointer}
 .toggle{display:flex;align-items:center;gap:12px;font-weight:700;min-height:44px}
 .sw{width:52px;height:32px;border-radius:99px;background:var(--line);position:relative;transition:background .2s;flex:none}
@@ -184,6 +184,7 @@ plus:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3
 x:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
 back:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
 gear:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>',
+gal:'<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="M4 17l5-4.5 4 3.5 3-2.5 4.5 3.5"/></svg>',
 cam:'<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',
 search:'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5" stroke-linecap="round"/></svg>',
 doc:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 13h6M9 17h6"/></svg>',
@@ -362,7 +363,7 @@ function vEntry(){const e=ctx.entry;const w=D().report.weeks.find(x=>x.id===ctx.
   :`<button class="konubox" data-a="pickGame"><span class="plus big">${IC.plus}</span>${D().isGame?"Oyun seç":"Konu seç"}</button>`}</div>
  <div class="slot pop" style="animation-delay:.16s"><p class="lbl">FOTOĞRAFLAR <span style="font-weight:600">(en çok 3)</span></p>
   <div class="photos" id="phGrid">${e.photos.map(p=>`<div class="ph"><img data-pid="${p}" alt="Ders fotoğrafı"><button class="x" data-a="delPh" data-p="${p}" aria-label="Fotoğrafı kaldır">${IC.x}</button></div>`).join("")}
-  ${e.photos.length<3?`<label class="phadd">${ctx.busy?"Hazırlanıyor…":IC.cam+"<span>Fotoğraf ekle</span>"}<input type="file" accept="image/*" multiple id="phIn"></label>`:""}</div></div>
+  ${e.photos.length<3?(ctx.busy?`<div class="phadd">Hazırlanıyor…</div>`:window.AndroidBridge?`<label class="phadd" data-pick="gallery">${IC.gal}<span>Galeri</span><input type="file" accept="image/*" multiple class="phIn"></label><label class="phadd" data-pick="camera">${IC.cam}<span>Kamera</span><input type="file" accept="image/*" class="phIn"></label>`:`<label class="phadd">${IC.cam}<span>Fotoğraf ekle</span><input type="file" accept="image/*" multiple class="phIn"></label>`):""}</div></div>
  ${e.isNew?"":`<button class="btn ghost wide" data-a="delEntry" style="color:var(--red)">Bu dersi sil</button>`}
  </main><div class="fab"><button class="btn" data-a="saveEntry" ${e.cls&&e.game&&!ctx.busy?"":"disabled"}>Kaydet</button></div>`}
 
@@ -399,7 +400,7 @@ function after(){
  if(view==="setup")typeIt($("#typer"),S.setupDone?"Ders verdiğin sınıfları burada tutuyorum. Yeni bir grup açıldıysa + ile ekle; artık kullanmadığını sil.":"Merhaba! Önce ders verdiğin sınıfları ve grupları ekleyelim. Her birini bir kez yazman yeter; rapor hazırlarken buradan tek dokunuşla seçeceksin. Aşağıdaki kırmızı + düğmesine dokun.");
  if(view==="dersAdd")typeIt($("#typer"),S.dersler.length?"Yeni dersin adını yaz. Her dersin kendi raporu, konu havuzu ve belge başlığı olur.":"Merhaba! Önce dersinin adını yazalım. Bu ad hem belgenin başlığına hem de Word dosyasının adına yazılır. Birden fazla ders verirsen sonra hepsini ekleyebilirsin.");
  const di=$("#dersIn");if(di)di.onkeydown=e=>{if(e.key==="Enter")act("dersCreate")};
- const ph=$("#phIn");if(ph)ph.onchange=onPhotos;
+ document.querySelectorAll(".phIn").forEach(ph=>{ph.onchange=onPhotos;ph.onclick=()=>{const m=ph.parentElement.dataset.pick;if(m&&window.AndroidBridge)AndroidBridge.setPickMode(m,3-ctx.entry.photos.length)}});
  const ni=$("#newCls");if(ni)ni.onkeydown=e=>{if(e.key==="Enter")act("addCls")};
  const k=$("#konuIn");if(k)k.oninput=()=>ctx.entry.konu=k.value;const et=$("#etkIn");if(et)et.oninput=()=>ctx.entry.etk=et.value;
  const no=$("#noteIn");if(no)no.oninput=()=>{D().report.note=no.value;save()};

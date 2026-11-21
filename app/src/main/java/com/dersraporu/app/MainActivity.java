@@ -33,6 +33,8 @@ public class MainActivity extends Activity {
     ValueCallback<Uri[]> fileCb;
     Uri cameraUri;
     Uri lastDoc;
+    String pickMode = null;
+    int pickMax = 3;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -77,6 +79,38 @@ public class MainActivity extends Activity {
             public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams params) {
                 if (fileCb != null) fileCb.onReceiveValue(null);
                 fileCb = cb;
+                String mode = pickMode;
+                pickMode = null;
+                if ("gallery".equals(mode)) {
+                    Intent g;
+                    if (android.os.Build.VERSION.SDK_INT >= 33) {
+                        g = new Intent(MediaStore.ACTION_PICK_IMAGES);
+                        if (pickMax > 1) g.putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX, pickMax);
+                    } else {
+                        g = new Intent(Intent.ACTION_PICK, MediaStore.Images.Media.EXTERNAL_CONTENT_URI);
+                        g.setType("image/*");
+                        if (pickMax > 1) g.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                    }
+                    try { cameraUri = null; startActivityForResult(g, PICK); return true; } catch (Exception e) { }
+                }
+                if ("camera".equals(mode)) {
+                    try {
+                        ContentValues cv = new ContentValues();
+                        cv.put(MediaStore.Images.Media.DISPLAY_NAME, "ders_" + System.currentTimeMillis() + ".jpg");
+                        cv.put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg");
+                        cv.put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Ders Raporu");
+                        cameraUri = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cv);
+                        Intent cam = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
+                        cam.putExtra(MediaStore.EXTRA_OUTPUT, cameraUri);
+                        cam.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        startActivityForResult(cam, PICK);
+                        return true;
+                    } catch (Exception e) {
+                        if (cameraUri != null) { try { getContentResolver().delete(cameraUri, null, null); } catch (Exception e2) { } }
+                        cameraUri = null;
+                        Toast.makeText(MainActivity.this, "Kamera açılamadı", Toast.LENGTH_SHORT).show();
+                    }
+                }
                 Intent pick = new Intent(Intent.ACTION_GET_CONTENT);
                 pick.addCategory(Intent.CATEGORY_OPENABLE);
                 pick.setType("image/*");
@@ -153,6 +187,12 @@ public class MainActivity extends Activity {
     }
 
     class Bridge {
+        @JavascriptInterface
+        public void setPickMode(String mode, int max) {
+            pickMode = mode;
+            pickMax = Math.max(1, Math.min(3, max));
+        }
+
         @JavascriptInterface
         public String saveFile(String name, String b64) {
             try {
