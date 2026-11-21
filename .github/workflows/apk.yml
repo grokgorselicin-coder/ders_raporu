@@ -1,5 +1,7 @@
 name: APK
 on: [push, workflow_dispatch]
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -10,5 +12,11 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.7' }
       - run: gradle :app:assembleRelease
+      - run: cp app/build/outputs/apk/release/*.apk DersRaporu.apk
       - uses: actions/upload-artifact@v4
-        with: { name: DersRaporu-apk, path: app/build/outputs/apk/release/*.apk }
+        with: { name: DersRaporu-apk, path: DersRaporu.apk }
+      - name: Release
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          TAG="v1.0.${{ github.run_number }}"
+          gh release create "$TAG" DersRaporu.apk --title "Ders Raporu $TAG" --notes "Android APK" --latest
