@@ -59,7 +59,7 @@ public class MainActivity extends Activity {
                 if (p == null || p.equals("/") || p.isEmpty()) p = "/index.html";
                 try {
                     InputStream in = getAssets().open("www" + p);
-                    String mime = p.endsWith(".html") ? "text/html" : p.endsWith(".png") ? "image/png" : "application/octet-stream";
+                    String mime = p.endsWith(".html") ? "text/html" : p.endsWith(".png") ? "image/png" : p.endsWith(".js") ? "application/javascript" : p.endsWith(".json") ? "application/json" : p.endsWith(".css") ? "text/css" : "application/octet-stream";
                     return new WebResourceResponse(mime, "utf-8", in);
                 } catch (Exception e) {
                     return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", null, null);
