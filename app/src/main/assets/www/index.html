@@ -489,8 +489,9 @@ async function act(a,el){const d=el?el.dataset:{};buzz();
  case"myes":$("#layer").innerHTML="";ctx.modalYes&&ctx.modalYes();break;
  case"setupPlus":{const b=$("#setupIn");b.style.display="flex";$("#newCls").focus();break}
  case"addCls":{const i=$("#newCls");const v=i.value.trim();if(!v){i.parentElement.classList.remove("shake");void i.offsetWidth;i.parentElement.classList.add("shake");return}
+  const cl=clsClash(v,S.classes);if(cl&&!S.classes.some(c=>norm(c)===norm(v))){warnClash(v,cl,"add");return}
   if(!S.classes.some(c=>norm(c)===norm(v)))S.classes.push(v);save();render();$("#setupIn").style.display="flex";$("#newCls").focus();break}
- case"addPreset":if(!S.classes.includes(d.v))S.classes.push(d.v);save();render();break;
+ case"addPreset":{const cl=clsClash(d.v,S.classes);if(cl){warnClash(d.v,cl,"add");break}if(!S.classes.includes(d.v))S.classes.push(d.v);save();render();break}
  case"delCls":{const li=el.closest(".item");li.classList.add("out");setTimeout(()=>{S.classes.splice(+d.i,1);save();render()},260);break}
  case"setupDone":{const first=!S.setupDone;S.setupDone=true;save();if(first&&D()){prev=["home"];view="ders";render()}else if(prev.length)back();else go("home");break}
  case"newAutoTog":{const v=$("#dersIn").value;ctx.newAuto=ctx.newAuto===false;$("#autoBox").innerHTML=autoBox(ctx.newAuto,"newAutoTog","{x} konusu anlatıldı. / {x} ile ilgili etkinlik yapıldı.".replace(/\{x\}/g,"Boyama"));break}
@@ -518,12 +519,10 @@ async function act(a,el){const d=el?el.dataset:{};buzz();
  case"editEntry":{const w=D().report.weeks.find(x=>x.id===d.w);const e=w.entries.find(x=>x.id===d.e);openEntry(w.id,JSON.parse(JSON.stringify(e)));break}
  case"pickClass":classSheet();break;
  case"clsNew":{const v=$("#clsQ").value.trim();if(!v)return;if(!S.classes.some(c=>norm(c)===norm(v))){S.classes.push(v);save()}act("clsPick",{dataset:{v}});break}
- case"clsPick":{const e0=ctx.entry,w0=D().report.weeks.find(x=>x.id===ctx.wid);const have=new Set((w0?w0.entries:[]).filter(x=>x!==e0&&(!e0.id||x.id!==e0.id)).map(x=>x.cls));
-  const clash=Object.entries(CLS_COMBO).find(([cb,parts])=>(d.v===cb&&parts.some(p=>have.has(p)))||(parts.includes(d.v)&&have.has(cb)));
-  if(clash&&!d.force){const [cb,parts]=clash;const names=d.v===cb?parts.filter(p=>have.has(p)):[cb];
-   $("#layer").innerHTML=`<div class="scrim" data-a="mclose"></div><div class="modal warn"><span class="wi">⚠️</span><p style="text-align:center">Hem birleşik hem ayrı sınıfı seçtin: <b>${esc(d.v)}</b> ve <b>${names.map(esc).join(", ")}</b>. Aynı dersler iki kez raporlanabilir. Yine de ekleyelim mi?</p><div class="row"><button class="btn ghost" data-a="mclose">Vazgeç</button><button class="btn" data-a="clsForce" data-v="${esc(d.v)}">Yine de ekle</button></div></div>`;break}
+ case"clsPick":{const e0=ctx.entry,r0=D().report;const have=r0.weeks.flatMap(w=>w.entries).filter(x=>x!==e0&&(!e0.id||x.id!==e0.id)).map(x=>x.cls);
+  const cl=clsClash(d.v,have);if(cl&&!d.force){warnClash(d.v,cl,"pick");break}
   closeSheet();const e=ctx.entry;e.cls=d.v;if(view!=="entry")openEntry(ctx.wid,e);else render();break}
- case"clsForce":$("#layer").innerHTML="";act("clsPick",{dataset:{v:d.v,force:1}});break;
+ case"clsForce":$("#layer").innerHTML="";if(d.k==="add"){if(!S.classes.includes(d.v))S.classes.push(d.v);save();render()}else act("clsPick",{dataset:{v:d.v,force:1}});break;
  case"pickGame":gameSheet();break;
  case"gNew":{const v=d.v;if(!gamePool().some(g=>norm(g.n)===norm(v)))D().topics.push(v);save();act("gPick",{dataset:{v}});break}
  case"gPick":{const e=ctx.entry;e.game=d.v;
@@ -611,6 +610,8 @@ async function makeDoc(){const r=D().report;const btn=document.querySelector('[d
 window.__back=()=>{const L=$("#layer");if(L.innerHTML.trim()){if(L.querySelector(".sheet"))closeSheet();else L.innerHTML="";return true}if(view==="home"||(view==="dersAdd"&&!S.dersler.length)||(view==="setup"&&!S.setupDone))return false;act("back");return true};
 window.__app={get S(){return S},act,buildDocx};
 
+function clsClash(v,have){const h=new Set(have);const c=Object.entries(CLS_COMBO).find(([cb,parts])=>(v===cb&&parts.some(p=>h.has(p)))||(parts.includes(v)&&h.has(cb)));if(!c)return null;const [cb,parts]=c;return v===cb?parts.filter(p=>h.has(p)):[cb]}
+function warnClash(v,names,kind){$("#layer").innerHTML=`<div class="scrim" data-a="mclose"></div><div class="modal warn"><span class="wi">⚠️</span><p style="text-align:center">Hem birleşik hem ayrı sınıfı seçtin: <b>${esc(v)}</b> ve <b>${names.map(esc).join(", ")}</b>. ${kind==="add"?"Aynı sınıf iki kez listelenir.":"Aynı dersler iki kez raporlanabilir."} Yine de ekleyelim mi?</p><div class="row"><button class="btn ghost" data-a="mclose">Vazgeç</button><button class="btn" data-a="clsForce" data-v="${esc(v)}" data-k="${kind}">Yine de ekle</button></div></div>`}
 function migrate(){let ch=false;const m=c=>{if(CLS_RENAME[c]){ch=true;return CLS_RENAME[c]}return c};
  S.classes=S.classes.map(m).filter((c,i,a)=>a.indexOf(c)===i);
  for(const d of S.dersler){if(d.usage)for(const k of Object.keys(d.usage))if(CLS_RENAME[k]){d.usage[CLS_RENAME[k]]=Object.assign({},d.usage[CLS_RENAME[k]],d.usage[k]);delete d.usage[k];ch=true}
