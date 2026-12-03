@@ -171,6 +171,9 @@ textarea.in{padding:12px 14px;min-height:110px;resize:vertical;line-height:1.45}
 .modal{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(420px,calc(100% - 32px));background:var(--card);border-radius:24px;padding:22px;z-index:51;animation:pop .35s both}
 .modal p{margin:0 0 18px;font-weight:600}
 .shake{animation:shake .4s}
+.still,.still *{animation:none!important}
+@keyframes warn{0%{transform:translate(-50%,-50%) scale(.5) rotate(-4deg);opacity:0}55%{transform:translate(-50%,-50%) scale(1.08) rotate(2deg);opacity:1}75%{transform:translate(-50%,-50%) translateX(-6px)}90%{transform:translate(-50%,-50%) translateX(5px)}100%{transform:translate(-50%,-50%)}}
+.modal.warn{animation:warn .55s both}.modal .wi{font-size:44px;text-align:center;margin-bottom:6px;display:block;animation:pop .5s .1s both}
 @keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -198,7 +201,9 @@ const LIB=[
 ["Speed Factor","Hız ve dikkat"],["Dobble","Hız ve dikkat","spot it"],["Set","Hız ve dikkat"],["Ligretto","Hız ve dikkat"],["Halli Galli","Hız ve dikkat"],["Hafıza kartları","Hız ve dikkat","memory"],["Renk eşleştirme","Hız ve dikkat"],["Toplarla renk eşleştirme","Hız ve dikkat"],["Bardaklarla eşleştirme","Hız ve dikkat","bardak hayvan"],["Hedef oyunu","Hız ve dikkat","renkli top"],["Dikkat kartları","Hız ve dikkat"],["Jenga","Hız ve dikkat"],["Q-bitz","Hız ve dikkat","qbitz"],["Speed Cups","Hız ve dikkat","bardak"],
 ["Tangram","Zeka bulmacası"],["Pentomino","Zeka bulmacası"],["Katamino","Zeka bulmacası"],["Ubongo","Zeka bulmacası"],["Rush Hour","Zeka bulmacası","trafik"],["Hanoi kulesi","Zeka bulmacası"],["Rubik küp","Zeka bulmacası","zeka küpü"],["IQ Puzzler","Zeka bulmacası"],["Kanoodle","Zeka bulmacası"],["Camelot Jr.","Zeka bulmacası"],["Smart Car","Zeka bulmacası"],["Bilardo bulmacası","Zeka bulmacası"],["Yapboz","Zeka bulmacası","puzzle"],["Labirent","Zeka bulmacası"],["Kapla","Zeka bulmacası"],["Mastermind","Zeka bulmacası","şifre"],["Tetris küpleri","Zeka bulmacası"],
 ["Sudoku","Kâğıt kalem"],["Kakuro","Kâğıt kalem"],["Futoşiki","Kâğıt kalem","futoshiki"],["Kendoku","Kâğıt kalem","kenken"],["Hazine avı","Kâğıt kalem"],["Sihirli kare","Kâğıt kalem"],["Sayı bulmaca","Kâğıt kalem"],["Kelime avı","Kâğıt kalem"],["Yol bulmaca","Kâğıt kalem"],["Ok bulmaca","Kâğıt kalem"],["Pul yerleştirme","Kâğıt kalem"],["Nonogram","Kâğıt kalem","resimli bulmaca"],["Nim","Kâğıt kalem"],["Amiral battı","Kâğıt kalem","battleship"]];
-const PRESET_CLASSES=["Okul öncesi sabah grubu","Okul öncesi öğlen grubu","Minik adımlar öğlen grubu","1.-2. Sınıf","3.-4. Sınıf","5.-6.-7. Sınıf"];
+const CLS_RENAME={"Okul öncesi öğlen grubu":"Okul öncesi uçan balonlar öğlen grubu","Minik adımlar öğlen grubu":"Okul öncesi minik adımlar öğlen grubu"};
+const CLS_COMBO={"1.-2. Sınıf":["1. Sınıf","2. Sınıf"]};
+const PRESET_CLASSES=["Okul öncesi sabah grubu","Okul öncesi uçan balonlar öğlen grubu","Okul öncesi minik adımlar öğlen grubu","1.-2. Sınıf","1. Sınıf","2. Sınıf","3.-4. Sınıf","5.-6.-7. Sınıf"];
 const COLORS=["#ef3e4a","#ffc533","#1fae6b","#1f4fd8","#ff8a3d","#8a5cf6"];
 
 /* ---------- durum ---------- */
@@ -400,7 +405,7 @@ function vSettings(){const s=S.settings,dd=ctx.gen?null:D();return band(dd?esc(t
  </main>`}
 
 const VIEWS={dersAdd:vDersAdd,ders:vDers,setup:vSetup,home:vHome,builder:vBuilder,entry:vEntry,note:vNote,done:vDone,settings:vSettings};
-let lastView="";function render(isBack){const A=$("#app");const same=lastView===view;const y=window.scrollY;A.innerHTML=`<div class="view ${isBack?"back":""}" ${same?'style="animation:none"':""}>${VIEWS[view]()}</div>`;window.scrollTo(0,same?y:0);lastView=view;after()}
+let lastView="",isSame=false;function render(isBack){const A=$("#app");const same=lastView===view;const y=window.scrollY;isSame=same;A.innerHTML=`<div class="view ${isBack?"back":""} ${same?"still":""}" ${same?'style="animation:none"':""}>${VIEWS[view]()}</div>`;window.scrollTo(0,same?y:0);lastView=view;after()}
 function after(){
  document.querySelectorAll("img[data-pid]").forEach(async im=>{const d=await getPhoto(im.dataset.pid);if(d)im.src=d});
  if(view==="setup")typeIt($("#typer"),S.setupDone?"Ders verdiğin sınıfları burada tutuyorum. Yeni bir grup açıldıysa + ile ekle; artık kullanmadığını sil.":"Merhaba! Önce ders verdiğin sınıfları ve grupları ekleyelim. Her birini bir kez yazman yeter; rapor hazırlarken buradan tek dokunuşla seçeceksin. Aşağıdaki kırmızı + düğmesine dokun.");
@@ -413,7 +418,7 @@ function after(){
  document.querySelectorAll("[data-set]").forEach(i=>i.oninput=()=>{S.settings[i.dataset.set]=i.value;save()});
  document.querySelectorAll("[data-dset]").forEach(i=>i.oninput=()=>{const v=i.value;if(!v.trim())return;if(i.dataset.dset!=="name"&&!v.includes("{x}"))return;D()[i.dataset.dset]=v;save()});
 }
-let typeTok=0;function typeIt(el,txt){if(!el)return;const tok=++typeTok;let i=0;const rm=matchMedia("(prefers-reduced-motion:reduce)").matches;if(rm){el.textContent=txt;el.classList.remove("caret");return}
+let typeTok=0;function typeIt(el,txt){if(!el)return;const tok=++typeTok;let i=0;const rm=isSame||matchMedia("(prefers-reduced-motion:reduce)").matches;if(rm){el.textContent=txt;el.classList.remove("caret");return}
  (function step(){if(tok!==typeTok)return;el.textContent=txt.slice(0,i);i+=2;if(i<=txt.length+1)setTimeout(step,18);else el.classList.remove("caret")})()}
 
 /* ---------- paneller ---------- */
@@ -513,7 +518,12 @@ async function act(a,el){const d=el?el.dataset:{};buzz();
  case"editEntry":{const w=D().report.weeks.find(x=>x.id===d.w);const e=w.entries.find(x=>x.id===d.e);openEntry(w.id,JSON.parse(JSON.stringify(e)));break}
  case"pickClass":classSheet();break;
  case"clsNew":{const v=$("#clsQ").value.trim();if(!v)return;if(!S.classes.some(c=>norm(c)===norm(v))){S.classes.push(v);save()}act("clsPick",{dataset:{v}});break}
- case"clsPick":{closeSheet();const e=ctx.entry;e.cls=d.v;if(view!=="entry")openEntry(ctx.wid,e);else render();break}
+ case"clsPick":{const e0=ctx.entry,w0=D().report.weeks.find(x=>x.id===ctx.wid);const have=new Set((w0?w0.entries:[]).filter(x=>x!==e0&&(!e0.id||x.id!==e0.id)).map(x=>x.cls));
+  const clash=Object.entries(CLS_COMBO).find(([cb,parts])=>(d.v===cb&&parts.some(p=>have.has(p)))||(parts.includes(d.v)&&have.has(cb)));
+  if(clash&&!d.force){const [cb,parts]=clash;const names=d.v===cb?parts.filter(p=>have.has(p)):[cb];
+   $("#layer").innerHTML=`<div class="scrim" data-a="mclose"></div><div class="modal warn"><span class="wi">⚠️</span><p style="text-align:center">Hem birleşik hem ayrı sınıfı seçtin: <b>${esc(d.v)}</b> ve <b>${names.map(esc).join(", ")}</b>. Aynı dersler iki kez raporlanabilir. Yine de ekleyelim mi?</p><div class="row"><button class="btn ghost" data-a="mclose">Vazgeç</button><button class="btn" data-a="clsForce" data-v="${esc(d.v)}">Yine de ekle</button></div></div>`;break}
+  closeSheet();const e=ctx.entry;e.cls=d.v;if(view!=="entry")openEntry(ctx.wid,e);else render();break}
+ case"clsForce":$("#layer").innerHTML="";act("clsPick",{dataset:{v:d.v,force:1}});break;
  case"pickGame":gameSheet();break;
  case"gNew":{const v=d.v;if(!gamePool().some(g=>norm(g.n)===norm(v)))D().topics.push(v);save();act("gPick",{dataset:{v}});break}
  case"gPick":{const e=ctx.entry;e.game=d.v;
@@ -601,10 +611,15 @@ async function makeDoc(){const r=D().report;const btn=document.querySelector('[d
 window.__back=()=>{const L=$("#layer");if(L.innerHTML.trim()){if(L.querySelector(".sheet"))closeSheet();else L.innerHTML="";return true}if(view==="home"||(view==="dersAdd"&&!S.dersler.length)||(view==="setup"&&!S.setupDone))return false;act("back");return true};
 window.__app={get S(){return S},act,buildDocx};
 
+function migrate(){let ch=false;const m=c=>{if(CLS_RENAME[c]){ch=true;return CLS_RENAME[c]}return c};
+ S.classes=S.classes.map(m).filter((c,i,a)=>a.indexOf(c)===i);
+ for(const d of S.dersler){if(d.usage)for(const k of Object.keys(d.usage))if(CLS_RENAME[k]){d.usage[CLS_RENAME[k]]=Object.assign({},d.usage[CLS_RENAME[k]],d.usage[k]);delete d.usage[k];ch=true}
+  if(d.report)for(const w of d.report.weeks)for(const e of w.entries)e.cls=m(e.cls)}
+ if(ch)save()}
 /* ---------- başlat ---------- */
 (async()=>{await Store.init();
  try{const d=await Store.get("app");if(d&&d.v===2)S=Object.assign(DEF(),d,{settings:Object.assign(DEF().settings,d.settings||{})})}catch(e){toast("Kayıtlar okunamadı")}
- view=!S.dersler.length?"dersAdd":!S.setupDone?"setup":"home";prev=[];render()})();
+ migrate();view=!S.dersler.length?"dersAdd":!S.setupDone?"setup":"home";prev=[];render()})();
 }
 </script>
 </body>
