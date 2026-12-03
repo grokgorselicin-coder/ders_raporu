@@ -22,6 +22,10 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
 
+import android.database.Cursor;
+import android.provider.OpenableColumns;
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.ArrayList;
@@ -86,6 +90,7 @@ public class MainActivity extends Activity {
                     if (android.os.Build.VERSION.SDK_INT >= 33) {
                         g = new Intent(MediaStore.ACTION_PICK_IMAGES);
                         if (pickMax > 1) g.putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX, pickMax);
+                        g.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
                     } else {
                         g = new Intent(Intent.ACTION_PICK, MediaStore.Images.Media.EXTERNAL_CONTENT_URI);
                         g.setType("image/*");
@@ -175,8 +180,62 @@ public class MainActivity extends Activity {
             try { getContentResolver().delete(cameraUri, null, null); } catch (Exception e) { }
             cameraUri = null;
         }
-        fileCb.onReceiveValue(result);
+        final ValueCallback<Uri[]> cb = fileCb;
         fileCb = null;
+        if (result == null) { cb.onReceiveValue(null); return; }
+        final Uri[] src = result;
+        // Seçilen dosyaların izni yalnızca şu an geçerli olabilir: hemen uygulama önbelleğine kopyala.
+        new Thread(new Runnable() { public void run() {
+            final Uri[] out = new Uri[src.length];
+            for (int i = 0; i < src.length; i++) out[i] = copyToCache(src[i], i);
+            runOnUiThread(new Runnable() { public void run() { cb.onReceiveValue(out); } });
+        }}).start();
+    }
+
+    Uri copyToCache(Uri u, int idx) {
+        try {
+            File root = new File(getCacheDir(), "picks");
+            root.mkdirs();
+            long now = System.currentTimeMillis();
+            File[] old = root.listFiles();
+            if (old != null) for (File d : old) {
+                if (now - d.lastModified() > 3600L * 1000) {
+                    File[] fs = d.listFiles();
+                    if (fs != null) for (File f : fs) f.delete();
+                    d.delete();
+                }
+            }
+            String name = null;
+            Cursor c = null;
+            try {
+                c = getContentResolver().query(u, new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null);
+                if (c != null && c.moveToFirst()) name = c.getString(0);
+            } catch (Exception e) { } finally { if (c != null) c.close(); }
+            if (name == null || name.isEmpty()) {
+                String mt = getContentResolver().getType(u);
+                String ext = "jpg";
+                if (mt != null && mt.contains("/")) ext = mt.substring(mt.indexOf('/') + 1);
+                name = "foto" + idx + "." + ext;
+            }
+            name = name.replaceAll("[^A-Za-z0-9._-]", "_");
+            File dir = new File(root, now + "_" + idx);
+            dir.mkdirs();
+            File dst = new File(dir, name);
+            InputStream in = getContentResolver().openInputStream(u);
+            if (in == null) return u;
+            try {
+                FileOutputStream os = new FileOutputStream(dst);
+                try {
+                    byte[] buf = new byte[65536];
+                    int n;
+                    while ((n = in.read(buf)) > 0) os.write(buf, 0, n);
+                } finally { os.close(); }
+            } finally { in.close(); }
+            if (dst.length() == 0) return u;
+            return Uri.fromFile(dst);
+        } catch (Exception e) {
+            return u;
+        }
     }
 
     @Override
