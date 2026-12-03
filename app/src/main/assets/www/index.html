@@ -140,6 +140,7 @@ textarea.in{padding:12px 14px;min-height:110px;resize:vertical;line-height:1.45}
 .modes{display:grid;gap:14px}
 .mode{display:flex;gap:16px;align-items:center;text-align:left;width:100%;background:var(--card);border-radius:24px;padding:18px;box-shadow:0 1px 0 var(--line),0 12px 30px -20px rgba(15,27,61,.4);animation:rise .5s both;transition:transform .15s}
 .mode:active{transform:scale(.97)}
+.mode{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .mode h3{font-size:22px}
 .mode p{margin:4px 0 0;color:var(--mute);font-size:15px}
 .mini{width:74px;height:74px;flex:none;border-radius:18px;background:var(--board);display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:8px}
@@ -203,7 +204,7 @@ const COLORS=["#ef3e4a","#ffc533","#1fae6b","#1f4fd8","#ff8a3d","#8a5cf6"];
 const DEF=()=>({v:2,setupDone:false,classes:[],dersler:[],cur:null,settings:{l1:"T.C. KEÇİÖREN BELEDİYESİ",l2:"KÜLTÜR, SANAT VE SOSYAL İŞLER MÜDÜRLÜĞÜ",l3:"MEHMET ALİ ŞAHİN ÇOCUK EĞİTİM MERKEZİ"}});
 const GAME_T={konuT:"{x} oyunu anlatıldı.",etkT:"{x} oyunu{k} oynandı."},PLAIN_T={konuT:"{x} konusu anlatıldı.",etkT:"{x} ile ilgili etkinlik yapıldı."};
 const PRESET_DERS=["Zeka Oyunları Atölyesi","Satranç Atölyesi","Resim Atölyesi","Drama Atölyesi","Müzik Atölyesi","Robotik Kodlama Atölyesi","İngilizce"];
-const newDers=name=>{const g=/zeka|akıl|mangala/i.test(name);return Object.assign({id:Math.random().toString(36).slice(2,10),name,isGame:g,topics:[],usage:{},report:null},g?GAME_T:PLAIN_T)};
+const newDers=(name,auto=true)=>{const g=/zeka|akıl|mangala/i.test(name);return Object.assign({auto,id:Math.random().toString(36).slice(2,10),name,isGame:g,topics:[],usage:{},report:null},g?GAME_T:PLAIN_T)};
 const D=()=>S.dersler.find(d=>d.id===S.cur)||null;
 let S=DEF();
 const PH={}; // pid -> dataURL
@@ -229,7 +230,9 @@ const weekOf=(r,date)=>Math.max(1,Math.floor((monday(date)-monday(parse(r.start)
 const fillT=(t,x,k)=>{x=String(x).trim();return t.replace("{x} oyunu",/oyunu$/i.test(x)?x:x+" oyunu").replace("{x}",x).replace("{k}",k?" karşılıklı":"")};
 const gameKonu=g=>fillT(D().konuT,g,false);
 const gameEtk=(g,k)=>fillT(D().etkT,g,k);
-const hasK=()=>D().etkT.includes("{k}");
+const hasK=()=>D().auto!==false&&D().etkT.includes("{k}");
+const autoEx=dd=>fillT(dd.konuT||PLAIN_T.konuT,dd.isGame?"Satranç":"Boyama",false)+" / "+fillT(dd.etkT||PLAIN_T.etkT,dd.isGame?"Satranç":"Boyama",false);
+const autoBox=(on,act_,ex)=>`<button class="toggle" data-a="${act_}" style="width:100%;text-align:left"><span class="sw ${on?"on":""}"></span><span>Raporda aynı cümleyi mi kullanıyorsun?<br><small class="muted" style="font-weight:600">${on?"Evet: konu ve etkinlik cümlesi otomatik yazılır.":"Hayır: konu ve etkinliği her seferinde kendin yazarsın."}</small></span></button><p class="muted" style="font-size:14px;margin:4px 0 0">Örnek (otomatik): <i>${esc(ex)}</i></p>`;
 const titleCase=s=>s.toLocaleLowerCase("tr").replace(/(^|\s)\S/g,m=>m.toLocaleUpperCase("tr"));
 const fileSafe=s=>s.trim().replace(/[\\/:*?"<>|]+/g,"").replace(/\s+/g,"_");
 const allEntries=()=>D()&&D().report?D().report.weeks.flatMap(w=>w.entries):[];
@@ -318,6 +321,7 @@ function vDersAdd(){const first=!S.dersler.length;
  <div class="bubble"><span id="typer" class="caret"></span></div>
  <div class="card pop" style="margin-top:16px"><p class="lbl">DERS ADI</p>
  <div class="inrow"><input class="in" id="dersIn" placeholder="Örn. Zeka Oyunları Atölyesi" enterkeyhint="done"></div>
+ <div id="autoBox" style="margin-top:14px">${autoBox(ctx.newAuto!==false,"newAutoTog","{x} konusu anlatıldı. / {x} ile ilgili etkinlik yapıldı.".replace(/\{x\}/g,"Boyama"))}</div>
  <p class="sec">Hızlı seç</p><div class="chips">${PRESET_DERS.filter(p=>!S.dersler.some(d=>norm(d.name)===norm(p))).map((p,i)=>`<button class="chip" data-a="dersPreset" data-v="${esc(p)}" style="animation-delay:${i*40}ms">${esc(p)}</button>`).join("")}</div></div>
  </main><div class="fab"><button class="btn" data-a="dersCreate">Dersi oluştur</button></div>`}
 
@@ -357,8 +361,8 @@ function vEntry(){const e=ctx.entry;const w=D().report.weeks.find(x=>x.id===ctx.
   <button class="chip on" data-a="pickClass" style="font-size:17px">${esc(e.cls||"Sınıf seç")}</button></div>
  <div class="slot pop" style="animation-delay:.08s"><p class="lbl">KONU</p>
   ${e.game?`<div class="row" style="margin-bottom:8px"><button class="chip hot" data-a="pickGame" style="flex:0 1 auto">${esc(e.game)} ✎</button></div>
-   <div class="sent"><b>KONU:</b> <input id="konuIn" value="${esc(e.konu)}" aria-label="Konu cümlesi"></div>
-   <div class="sent"><b>ETKİNLİK:</b> <input id="etkIn" value="${esc(e.etk)}" aria-label="Etkinlik cümlesi"></div>
+   <div class="sent"><b>KONU:</b> <input id="konuIn" placeholder="Konuyu yaz…" value="${esc(e.konu)}" aria-label="Konu cümlesi"></div>
+   <div class="sent"><b>ETKİNLİK:</b> <input id="etkIn" placeholder="Etkinliği yaz…" value="${esc(e.etk)}" aria-label="Etkinlik cümlesi"></div>
    ${hasK()?`<button class="toggle" data-a="karsi"><span class="sw ${e.karsi?"on":""}"></span>Karşılıklı oynandı</button>`:""}`
   :`<button class="konubox" data-a="pickGame"><span class="plus big">${IC.plus}</span>${D().isGame?"Oyun seç":"Konu seç"}</button>`}</div>
  <div class="slot pop" style="animation-delay:.16s"><p class="lbl">FOTOĞRAFLAR <span style="font-weight:600">(en çok 3)</span></p>
@@ -380,10 +384,11 @@ function vDone(){return band("Rapor hazır!","Word dosyası oluşturuldu",{backB
  <div class="card pop"><div class="plus big" style="margin:0 auto;background:var(--grn);box-shadow:0 5px 0 #138a52;animation:pop .5s both">${IC.doc.replace('width="22" height="22"','width="40" height="40"')}</div><p style="font-weight:800;margin:14px 0 6px;overflow-wrap:anywhere;font-size:15px">${esc(ctx.fname||"")}</p><p class="muted">${window.AndroidBridge?"Dosya telefonun İndirilenler klasörüne kaydedildi.":"İndirmeyi onayladıysan dosya telefonunun İndirilenler klasöründe."}</p>
  <div style="display:grid;gap:10px;margin-top:14px">${window.AndroidBridge?`<button class="btn" data-a="openDoc">Dosyayı aç</button><button class="btn ghost" data-a="shareDoc">Paylaş (WhatsApp, e-posta…)</button>`:`<button class="btn" data-a="makeDoc">Tekrar indir</button>`}<button class="btn ghost" data-a="go" data-v="builder">Rapora dön</button><button class="btn ghost" data-a="closeReport">Raporu kapat, yeni rapora geç</button></div></div></main>`}
 
-function vSettings(){const s=S.settings,dd=D();return band(dd?esc(titleCase(dd.name)):"Ayarlar",dd?"Ders ayarları":"Belge başlığı ve havuzlar")+`<main class="wrap">
+function vSettings(){const s=S.settings,dd=ctx.gen?null:D();return band(dd?esc(titleCase(dd.name)):"Ayarlar",dd?"Ders ayarları":"Belge başlığı ve havuzlar")+`<main class="wrap">
  ${dd?`<div class="card pop"><p class="lbl">DERS ADI (belge başlığı ve dosya adı)</p><input class="in" data-dset="name" value="${esc(dd.name)}" style="width:100%">
- <p class="sec">Otomatik cümleler · {x} = seçilen ${dd.isGame?"oyun":"konu"}${dd.etkT.includes("{k}")?", {k} = karşılıklı":""}</p>
- <div style="display:grid;gap:8px"><input class="in" data-dset="konuT" value="${esc(dd.konuT)}" aria-label="Konu cümlesi"><input class="in" data-dset="etkT" value="${esc(dd.etkT)}" aria-label="Etkinlik cümlesi"></div>
+ <div style="margin-top:14px">${autoBox(dd.auto!==false,"dAutoTog",autoEx(dd))}</div>
+ <div style="${dd.auto===false?"opacity:.45;pointer-events:none":""}"><p class="sec">Otomatik cümleler · {x} = seçilen ${dd.isGame?"oyun":"konu"}${dd.etkT.includes("{k}")?", {k} = karşılıklı":""}</p>
+ <div style="display:grid;gap:8px"><input class="in" data-dset="konuT" value="${esc(dd.konuT)}" aria-label="Konu cümlesi"><input class="in" data-dset="etkT" value="${esc(dd.etkT)}" aria-label="Etkinlik cümlesi"></div></div>
  ${dd.topics.length?`<p class="sec">${dd.isGame?"Eklediğim oyunlar":"Konu havuzu"}</p><ul class="list">${dd.topics.map((g,i)=>`<li class="item"><span class="t">${esc(g)}</span><button class="x" data-a="delGame" data-i="${i}" aria-label="Sil">${IC.x}</button></li>`).join("")}</ul>`:""}
  <button class="btn ghost wide" data-a="delDers" style="color:var(--red);margin-top:14px">Bu dersi sil</button></div>`:""}
  <div class="card pop"><p class="lbl">KURUM BAŞLIĞI (tüm derslerde)</p><div style="display:grid;gap:8px">
@@ -459,7 +464,20 @@ function openEntry(wid,entry){ctx.wid=wid;ctx.entry=entry;ctx.newPh=[];ctx.rmPh=
 async function act(a,el){const d=el?el.dataset:{};buzz();
  switch(a){
  case"back":if(view==="entry"&&ctx.newPh&&ctx.newPh.length){ctx.newPh.forEach(p=>delete PH[p])}back();break;
- case"go":go(d.v);break;
+ case"go":if(d.v==="settings")ctx.gen=(view==="home");go(d.v);break;
+ case"dersMenu":{const x=S.dersler.find(q=>q.id===d.v);if(!x)break;const i=S.dersler.indexOf(x);ctx.menuId=x.id;
+  openSheet(`<h3>${esc(titleCase(x.name))}</h3><div style="display:grid;gap:10px;margin-top:8px">
+  <button class="btn" data-a="mOpen">Aç</button>
+  <button class="btn ghost" data-a="mRename">Yeniden adlandır</button>
+  <button class="btn ghost" data-a="mSettings">Ders ayarları</button>
+  ${i>0?`<button class="btn ghost" data-a="mUp">Yukarı taşı</button>`:""}${i<S.dersler.length-1?`<button class="btn ghost" data-a="mDown">Aşağı taşı</button>`:""}
+  <button class="btn ghost" data-a="mDel" style="color:var(--red)">Sil</button></div>`);break}
+ case"mOpen":closeSheet();S.cur=ctx.menuId;save();go("ders");break;
+ case"mSettings":closeSheet();S.cur=ctx.menuId;ctx.gen=false;save();go("settings");break;
+ case"mUp":case"mDown":{const i=S.dersler.findIndex(q=>q.id===ctx.menuId),j=a==="mUp"?i-1:i+1;if(j>=0&&j<S.dersler.length){[S.dersler[i],S.dersler[j]]=[S.dersler[j],S.dersler[i]];save()}closeSheet();render();break}
+ case"mRename":{const x=S.dersler.find(q=>q.id===ctx.menuId);if(!x)break;openSheet(`<h3>Yeniden adlandır</h3><div class="inrow"><input class="in" id="rnIn" value="${esc(x.name)}" enterkeyhint="done"><button class="btn" data-a="mRenameOk">Kaydet</button></div>`,()=>{const i=$("#rnIn");i.onkeydown=e=>{if(e.key==="Enter")act("mRenameOk")};setTimeout(()=>{try{i.focus()}catch(e){}},300)});break}
+ case"mRenameOk":{const v=$("#rnIn").value.trim();const x=S.dersler.find(q=>q.id===ctx.menuId);if(!v||!x){toast("Ad boş olamaz");return}x.name=v;save();closeSheet();render();break}
+ case"mDel":{closeSheet();S.cur=ctx.menuId;setTimeout(()=>act("delDers"),260);break}
  case"sclose":closeSheet();break;
  case"mclose":$("#layer").innerHTML="";break;
  case"myes":$("#layer").innerHTML="";ctx.modalYes&&ctx.modalYes();break;
@@ -469,9 +487,11 @@ async function act(a,el){const d=el?el.dataset:{};buzz();
  case"addPreset":if(!S.classes.includes(d.v))S.classes.push(d.v);save();render();break;
  case"delCls":{const li=el.closest(".item");li.classList.add("out");setTimeout(()=>{S.classes.splice(+d.i,1);save();render()},260);break}
  case"setupDone":{const first=!S.setupDone;S.setupDone=true;save();if(first&&D()){prev=["home"];view="ders";render()}else if(prev.length)back();else go("home");break}
+ case"newAutoTog":{const v=$("#dersIn").value;ctx.newAuto=ctx.newAuto===false;$("#autoBox").innerHTML=autoBox(ctx.newAuto,"newAutoTog","{x} konusu anlatıldı. / {x} ile ilgili etkinlik yapıldı.".replace(/\{x\}/g,"Boyama"));break}
+ case"dAutoTog":{const dd=D();dd.auto=dd.auto===false;save();render();break}
  case"dersPreset":$("#dersIn").value=d.v;act("dersCreate");break;
  case"dersCreate":{const i=$("#dersIn");const v=i.value.trim();if(!v){i.classList.remove("shake");void i.offsetWidth;i.classList.add("shake");i.focus();return}
-  let dd=S.dersler.find(x=>norm(x.name)===norm(v));if(!dd){dd=newDers(v);S.dersler.push(dd)}S.cur=dd.id;save();
+  let dd=S.dersler.find(x=>norm(x.name)===norm(v));if(!dd){dd=newDers(v,ctx.newAuto!==false);S.dersler.push(dd)}ctx.newAuto=true;S.cur=dd.id;save();
   if(!S.setupDone){prev=[];view="setup";render()}else{prev=["home"];view="ders";render()}break}
  case"openDers":S.cur=d.v;save();go("ders");break;
  case"delDers":ask(`"${D().name}" dersi, raporu ve fotoğrafları silinsin mi?`,()=>{const dd=D();if(dd.report)for(const en of allEntries())for(const p of en.photos)delPhoto(p);S.dersler=S.dersler.filter(x=>x!==dd);S.cur=null;save();prev=[];view="home";render(true)},"Sil");break;
@@ -497,6 +517,7 @@ async function act(a,el){const d=el?el.dataset:{};buzz();
  case"gNew":{const v=d.v;if(!gamePool().some(g=>norm(g.n)===norm(v)))D().topics.push(v);save();act("gPick",{dataset:{v}});break}
  case"gPick":{const e=ctx.entry;e.game=d.v;
   const prevGame=allEntries().find(x=>x.cls===e.cls&&x.game===d.v);if(prevGame&&e.isNew)e.karsi=prevGame.karsi;
+  if(D().auto===false){if(e.isNew||!e.konu){e.konu="";e.etk=""}closeSheet();render();break}
   e.konu=gameKonu(d.v);e.etk=gameEtk(d.v,e.karsi);closeSheet();render();
   const k=$("#konuIn"),t=$("#etkIn");if(k&&t){const a1=e.konu,a2=e.etk;k.value="";t.value="";let i=0;const st=()=>{i++;k.value=a1.slice(0,i*2);t.value=i*2>a1.length?a2.slice(0,i*2-a1.length):"";if(i*2<a1.length+a2.length)setTimeout(st,16)};st()}
   break}
@@ -521,7 +542,14 @@ async function act(a,el){const d=el?el.dataset:{};buzz();
  case"delGame":D().topics.splice(+d.i,1);save();render();break;
  }}
 function dropDisc(){const c=document.createElement("div");c.className="confetti";for(let i=0;i<7;i++){const d=document.createElement("i");d.style.left=(20+i*10)+"%";d.style.background=COLORS[i%2];d.style.animationDuration=(1.1+i*.08)+"s";c.appendChild(d)}document.body.appendChild(c);setTimeout(()=>c.remove(),2000)}
-document.addEventListener("click",e=>{const el=e.target.closest("[data-a]");if(!el)return;if(el.tagName==="LABEL")return;e.preventDefault();act(el.dataset.a,el)});
+(function(){let t=null,sx=0,sy=0;const clr=()=>{clearTimeout(t);t=null};
+ document.addEventListener("pointerdown",e=>{const el=e.target.closest&&e.target.closest('[data-a="openDers"]');if(!el)return;sx=e.clientX;sy=e.clientY;clr();
+  t=setTimeout(()=>{t=null;window.__lp=Date.now();try{navigator.vibrate&&navigator.vibrate(15)}catch(_){}act("dersMenu",{dataset:{v:el.dataset.v}})},500)});
+ document.addEventListener("pointermove",e=>{if(t&&(Math.abs(e.clientX-sx)>10||Math.abs(e.clientY-sy)>10))clr()});
+ ["pointerup","pointercancel","scroll"].forEach(n=>document.addEventListener(n,clr,true));
+ document.addEventListener("contextmenu",e=>{if(e.target.closest&&e.target.closest('[data-a="openDers"]'))e.preventDefault()});
+})();
+document.addEventListener("click",e=>{if(window.__lp&&Date.now()-window.__lp<800){window.__lp=0;e.preventDefault();e.stopPropagation();return}const el=e.target.closest("[data-a]");if(!el)return;if(el.tagName==="LABEL")return;e.preventDefault();act(el.dataset.a,el)});
 
 /* ---------- Word (.docx) üretimi ---------- */
 const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
