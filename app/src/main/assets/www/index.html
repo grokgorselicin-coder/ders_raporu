@@ -314,7 +314,10 @@ async function shrink(file){
  try{if(!im.w||!im.h)throw fail("boyut okunamadı");return encodeJpeg(im)}finally{im.done()}}
 
 /* ---------- arama ---------- */
-function gamePool(){const seen=new Set(),out=[];if(D().isGame)for(const[n,c,a]of LIB){seen.add(norm(n));out.push({n,c,a:a||""})}for(const n of D().topics)if(!seen.has(norm(n))){seen.add(norm(n));out.push({n,c:D().isGame?"Eklediklerim":"Bu dersin konuları",a:""})}return out}
+const DERS_PRESETS=[{re:/drama/i,items:[{n:"Türkiye’nin Bölgeleri",konu:"Türkiye’nin Bölgeleri",etk:"Osman Hamdi Bey İlkokulu öğrencileri ile sergilenecek olan tiyatronun provası gerçekleştirilmiştir."}]}];
+const dersPresets=()=>DERS_PRESETS.filter(p=>p.re.test(D().name)).flatMap(p=>p.items);
+const presetFor=n=>dersPresets().find(x=>norm(x.n)===norm(n));
+function gamePool(){const seen=new Set(),out=[];for(const x of dersPresets()){seen.add(norm(x.n));out.push({n:x.n,c:"Önerilenler",a:""})}if(D().isGame)for(const[n,c,a]of LIB){seen.add(norm(n));out.push({n,c,a:a||""})}for(const n of D().topics)if(!seen.has(norm(n))){seen.add(norm(n));out.push({n,c:D().isGame?"Eklediklerim":"Bu dersin konuları",a:""})}return out}
 function score(q,g){const nq=norm(q),nn=norm(g.n),na=norm(g.a);if(!nq)return 1;
  if(nn===nq)return 100;if(nn.startsWith(nq))return 80;if(nn.split(" ").some(w=>w.startsWith(nq)))return 65;if(nn.includes(nq))return 50;
  if(na&&na.split(" ").some(w=>w.startsWith(nq)))return 45;
@@ -405,6 +408,11 @@ function vEntry(){const e=ctx.entry;const w=D().report.weeks.find(x=>x.id===ctx.
  ${e.isNew?"":`<button class="btn ghost wide" data-a="delEntry" style="color:var(--red)">Bu dersi sil</button>`}
  </main><div class="fab"><button class="btn" data-a="saveEntry" ${e.cls&&e.game&&!ctx.busy?"":"disabled"}>Kaydet</button></div>`}
 
+const hasRep=x=>!!(x.report&&x.report.weeks.some(w=>w.entries.length));
+function mergeSheet(){const L=S.dersler.filter(hasRep);
+ openSheet(`<h3>Tek Word dosyası</h3><p class="muted" style="margin-top:-4px">Seçtiğin dersler aynı dosyada alt alta yer alır; her dersin başlığı ve haftaları ayrı yazılır.</p>
+ <div style="display:grid;gap:4px;margin:10px 0 14px">${L.map(x=>`<button class="toggle" data-a="mergeTog" data-v="${x.id}" style="width:100%;text-align:left"><span class="sw ${ctx.merge.has(x.id)?"on":""}"></span><span>${esc(titleCase(x.name))}<br><small class="muted" style="font-weight:600">${range(x.report)} · ${x.report.weeks.reduce((a,w)=>a+w.entries.length,0)} kayıt</small></span></button>`).join("")}</div>
+ <button class="btn wide" data-a="mergeMake" ${ctx.merge.size?"":"disabled"}>Word dosyasını oluştur (${ctx.merge.size} ders)</button>`)}
 function vNote(){const r=D().report;const have=new Set(r.weeks.filter(w=>w.entries.length).map(w=>w.n));const tot=Math.max(totalWeeks(r),...have);
  const miss=[];for(let i=1;i<=tot;i++)if(!have.has(i))miss.push(i);
  const sug=[...miss.map(n=>`${n}. hafta 1 haftalık ara tatildir.`),"Resmi tatil sebebiyle yapılamayan dersler mevcuttur."];
@@ -412,6 +420,7 @@ function vNote(){const r=D().report;const have=new Set(r.weeks.filter(w=>w.entri
  <div class="card pop"><p class="lbl">NOT</p><textarea class="in" id="noteIn" placeholder="Örn. 2. hafta 1 haftalık ara tatildir.">${esc(r.note||"")}</textarea>
  <p class="sec">Öneriler</p><div class="chips">${sug.map(s=>`<button class="chip" data-a="noteChip" data-v="${esc(s)}">+ ${esc(s)}</button>`).join("")}</div></div>
  <div class="card pop" style="animation-delay:.08s"><p class="lbl">ÖZET</p><p style="margin:0">${range(r)} · ${[...have].sort((a,b)=>a-b).map(n=>n+". hafta").join(", ")} · ${allEntries().length} ders · ${allEntries().reduce((a,e)=>a+e.photos.length,0)} fotoğraf</p></div>
+ ${S.dersler.filter(hasRep).length>1?`<div class="card pop" style="animation-delay:.16s"><p class="lbl">BİRDEN FAZLA DERS</p><p class="muted" style="margin:0 0 10px">Raporu olan başka dersler de var. Hepsini tek Word dosyasında toplayabilirsin.</p><button class="btn ghost wide" data-a="mergeSheet">Dersleri tek dosyada birleştir</button></div>`:""}
  </main><div class="fab"><button class="btn red" data-a="makeDoc">${IC.doc} Word dosyasını oluştur</button></div>`}
 
 function vDone(){return band("Rapor hazır!","Word dosyası oluşturuldu",{backBtn:false})+`<main class="wrap center">
@@ -555,6 +564,7 @@ async function act(a,el){const d=el?el.dataset:{};buzz();
  case"gNew":{const v=d.v;if(!gamePool().some(g=>norm(g.n)===norm(v)))D().topics.push(v);save();act("gPick",{dataset:{v}});break}
  case"gPick":{const e=ctx.entry;e.game=d.v;
   const prevGame=allEntries().find(x=>x.cls===e.cls&&x.game===d.v);if(prevGame&&e.isNew)e.karsi=prevGame.karsi;
+  const pre=presetFor(d.v);if(pre){e.konu=pre.konu;e.etk=pre.etk;closeSheet();render();break}
   if(D().auto===false){if(e.isNew||!e.konu){e.konu="";e.etk=""}closeSheet();render();break}
   e.konu=gameKonu(d.v);e.etk=gameEtk(d.v,e.karsi);closeSheet();render();
   const k=$("#konuIn"),t=$("#etkIn");if(k&&t){const a1=e.konu,a2=e.etk;k.value="";t.value="";let i=0;const st=()=>{i++;k.value=a1.slice(0,i*2);t.value=i*2>a1.length?a2.slice(0,i*2-a1.length):"";if(i*2<a1.length+a2.length)setTimeout(st,16)};st()}
@@ -574,6 +584,9 @@ async function act(a,el){const d=el?el.dataset:{};buzz();
  case"finish":go("note");break;
  case"noteChip":{const t=$("#noteIn");t.value=(t.value.trim()?t.value.trim()+" ":"")+d.v;D().report.note=t.value;save();el.classList.add("on");break}
  case"makeDoc":await makeDoc();break;
+ case"mergeSheet":{ctx.merge=new Set(S.dersler.filter(hasRep).map(x=>x.id));ctx.mergeRender=()=>mergeSheet();mergeSheet();break}
+ case"mergeTog":{ctx.merge.has(d.v)?ctx.merge.delete(d.v):ctx.merge.add(d.v);mergeSheet();break}
+ case"mergeMake":{const ids=S.dersler.filter(x=>ctx.merge.has(x.id)).map(x=>x.id);if(!ids.length){toast("En az bir ders seç");return}closeSheet();await makeDoc(ids);break}
  case"openDoc":window.AndroidBridge&&AndroidBridge.openLast();break;
  case"shareDoc":window.AndroidBridge&&AndroidBridge.shareLast();break;
  case"closeReport":ask("Rapor ve fotoğrafları silinip ana ekrana dönülsün mü? Word dosyasını indirdiğinden emin ol.",()=>{for(const en of allEntries())for(const p of en.photos)delPhoto(p);D().report=null;save();prev=["home"];view="ders";render(true)},"Kapat");break;
@@ -605,9 +618,12 @@ const R=(t,{b,sz}={})=>`<w:r><w:rPr>${b?"<w:b/><w:bCs/>":""}${sz?`<w:sz w:val="$
 const P=(runs,{c,keep,after}={})=>`<w:p><w:pPr>${keep?"<w:keepNext/>":""}${after!=null?`<w:spacing w:after="${after}"/>`:""}${c?'<w:jc w:val="center"/>':""}</w:pPr>${runs}</w:p>`;
 function b64bytes(u){const s=atob(u.split(",")[1]);const a=new Uint8Array(s.length);for(let i=0;i<s.length;i++)a[i]=s.charCodeAt(i);return a}
 const dims=u=>new Promise(r=>{const i=new Image();i.onload=()=>r([i.naturalWidth,i.naturalHeight]);i.onerror=()=>r([4,3]);i.src=u});
-async function buildDocx(){const r=D().report,s=S.settings;const media=[],rels=[];let pic=0;
+async function buildDocx(list){list=(list&&list.length?list:[D()]).filter(d=>d&&d.report);const s=S.settings;const media=[],rels=[];let pic=0;
+ const rs0=list.map(d=>d.report);const hr={start:rs0.map(r=>r.start).sort()[0],end:rs0.map(r=>r.end).sort().slice(-1)[0]};
  let body=P(R(s.l1,{b:1,sz:24}),{c:1})+P(R(s.l2,{b:1,sz:24}),{c:1})+P(R(s.l3,{b:1,sz:24}),{c:1})+P("")+
-  P(R(range(r)+" Haftalık Ders İçerikleri",{b:1,sz:24}),{c:1})+P(R(D().name.toLocaleUpperCase("tr"),{b:1}),{c:1})+P("");
+  P(R(range(hr)+" Haftalık Ders İçerikleri",{b:1,sz:24}),{c:1});
+ for(const [di,dd] of list.entries()){const r=dd.report;
+ body+=(di?P(""):"")+P(R(dd.name.toLocaleUpperCase("tr"),{b:1}),{c:1})+P("");
  const weeks=r.weeks.filter(w=>w.entries.length).sort((a,b)=>a.n-b.n);
  for(const w of weeks){body+=P(R(w.n+". HAFTA",{b:1}),{keep:1});
   for(const e of w.entries){body+=P(R("SINIF: ",{b:1})+R(e.cls),{keep:1,after:60})+P(R("KONU: ",{b:1})+R(e.konu),{keep:1,after:60})+P(R("ETKİNLİK: ",{b:1})+R(e.etk),{keep:!!e.photos.length,after:e.photos.length?60:240});
@@ -617,16 +633,16 @@ async function buildDocx(){const r=D().report,s=S.settings;const media=[],rels=[
      const cx=Math.round(ws[i]*k),cy=Math.round(H*k);
      runs+=(i?R("  "):"")+`<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${pic}" name="Foto ${pic}"/><wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></wp:cNvGraphicFramePr><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="${pic}" name="foto${pic}.jpeg"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${rid}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`});
     body+=P(runs,{after:240})}}}
- if(r.note&&r.note.trim())body+=`<w:p><w:pPr><w:spacing w:before="240"/></w:pPr>${R("Not: ",{b:1})+R(r.note.trim())}</w:p>`;
+ if(r.note&&r.note.trim())body+=`<w:p><w:pPr><w:spacing w:before="240"/></w:pPr>${R("Not: ",{b:1})+R(r.note.trim())}</w:p>`}
  const doc=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1417" w:right="1417" w:bottom="1417" w:left="1417" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>`;
  const styles=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:eastAsia="Calibri" w:cs="Calibri"/><w:sz w:val="22"/><w:szCs w:val="22"/><w:lang w:val="tr-TR"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="160" w:line="259" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style></w:styles>`;
  const ct=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpeg" ContentType="image/jpeg"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>`;
  const rootRels=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`;
  const docRels=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdS" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>${rels.join("")}</Relationships>`;
  return zip([{name:"[Content_Types].xml",data:ct},{name:"_rels/.rels",data:rootRels},{name:"word/document.xml",data:doc},{name:"word/_rels/document.xml.rels",data:docRels},{name:"word/styles.xml",data:styles},...media])}
-async function makeDoc(){const r=D().report;const btn=document.querySelector('[data-a="makeDoc"]');if(btn){btn.disabled=true;btn.textContent="Hazırlanıyor…"}
+async function makeDoc(ids){const list=ids&&ids.length?ids.map(id=>S.dersler.find(x=>x.id===id)).filter(Boolean):[D()];const r=list.length>1?{start:list.map(d=>d.report.start).sort()[0],end:list.map(d=>d.report.end).sort().slice(-1)[0]}:D().report;const btn=document.querySelector('[data-a="makeDoc"]');if(btn){btn.disabled=true;btn.textContent="Hazırlanıyor…"}
  await flush();
- try{const blob=await buildDocx();const fname=`${fileSafe(titleCase(D().name))}_${dm(r.start)}-${dmy(r.end)}_Haftalik_Rapor.docx`;ctx.fname=fname;window.__lastDoc=blob;
+ try{const blob=await buildDocx(list);const fname=list.length>1?`Tum_Dersler_${dm(r.start)}-${dmy(r.end)}_Haftalik_Rapor.docx`:`${fileSafe(titleCase(D().name))}_${dm(r.start)}-${dmy(r.end)}_Haftalik_Rapor.docx`;ctx.fname=fname;window.__lastDoc=blob;
   let ok=false;
   if(window.AndroidBridge){const b64=await new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(String(fr.result).split(",")[1]);fr.onerror=rej;fr.readAsDataURL(blob)});
    const rs=AndroidBridge.saveFile(fname,b64);if(rs==="ok"){if(view!=="done"){prev.push(view);view="done"}render();confetti()}else{toast("Kaydedilemedi: "+rs);if(btn){btn.disabled=false;btn.innerHTML=IC.doc+" Word dosyasını oluştur"}}return}
