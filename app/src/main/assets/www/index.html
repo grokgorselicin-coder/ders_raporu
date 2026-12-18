@@ -436,7 +436,7 @@ function vSettings(){const s=S.settings,dd=ctx.gen?null:D();return band(dd?esc(t
  ${["l1","l2","l3"].map(k=>`<input class="in" data-set="${k}" value="${esc(s[k])}">`).join("")}</div>
  <p class="muted" style="font-size:14px;margin:8px 0 0">Altına tarih satırı ve ders adı otomatik yazılır.</p></div>
  <div class="card pop"><p class="lbl">HAVUZLAR</p><button class="btn ghost wide" data-a="go" data-v="setup">Sınıflarım (${S.classes.length})</button></div>
- <p class="muted" style="text-align:center;font-size:13px;margin:0 0 10px">Sürüm 1.7</p>
+ <p class="muted" style="text-align:center;font-size:13px;margin:0 0 10px">Sürüm 1.8</p>
  <div class="card pop"><p class="lbl">DEPOLAMA</p><div class="status"><i class="${Store.mode==="cloud"?"":"l"}"></i>${Store.mode==="cloud"?"Veriler claude.ai hesabında saklanıyor; telefon değişse de kalır.":"Veriler bu cihazın tarayıcısında saklanıyor."}</div></div>
  </main>`}
 
@@ -639,7 +639,7 @@ async function buildDocx(list){list=(list&&list.length?list:[D()]).filter(d=>d&&
  return zip([{name:"[Content_Types].xml",data:ct},{name:"_rels/.rels",data:rootRels},{name:"word/document.xml",data:doc},{name:"word/_rels/document.xml.rels",data:docRels},{name:"word/styles.xml",data:styles},...media])}
 async function makeDoc(ids){ids=ids||mergeIds();const list=ids&&ids.length?ids.map(id=>S.dersler.find(x=>x.id===id)).filter(Boolean):[D()];const r=list.length>1?{start:list.map(d=>d.report.start).sort()[0],end:list.map(d=>d.report.end).sort().slice(-1)[0]}:D().report;const btn=document.querySelector('[data-a="makeDoc"]');if(btn){btn.disabled=true;btn.textContent="Hazırlanıyor…"}
  await flush();
- try{const blob=await buildDocx(list);const fname=list.length>1?`Tum_Dersler_${dm(r.start)}-${dmy(r.end)}_Haftalik_Rapor.docx`:`${fileSafe(titleCase(D().name))}_${dm(r.start)}-${dmy(r.end)}_Haftalik_Rapor.docx`;ctx.fname=fname;window.__lastDoc=blob;
+ try{const blob=await buildDocx(list);const nms=list.map(d=>titleCase(d.name).replace(/[\\/:*?"<>|]+/g,"").trim());const fname=list.length>1?`${dm(r.start)}-${dmy(r.end)} ${nms.length>2?nms.slice(0,-1).join(", ")+" ve "+nms[nms.length-1]:nms.join(" ve ")} Haftalık Rapor.docx`:`${fileSafe(titleCase(D().name))}_${dm(r.start)}-${dmy(r.end)}_Haftalik_Rapor.docx`;ctx.fname=fname;window.__lastDoc=blob;
   let ok=false;
   if(window.AndroidBridge){const b64=await new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(String(fr.result).split(",")[1]);fr.onerror=rej;fr.readAsDataURL(blob)});
    const rs=AndroidBridge.saveFile(fname,b64);if(rs==="ok"){if(view!=="done"){prev.push(view);view="done"}render();confetti()}else{toast("Kaydedilemedi: "+rs);if(btn){btn.disabled=false;btn.innerHTML=IC.doc+" Word dosyasını oluştur"}}return}
