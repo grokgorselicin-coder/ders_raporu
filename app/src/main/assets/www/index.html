@@ -314,6 +314,11 @@ async function shrink(file){
  try{if(!im.w||!im.h)throw fail("boyut okunamadı");return encodeJpeg(im)}finally{im.done()}}
 
 /* ---------- arama ---------- */
+const ETK_TEMPLATES=[
+ {re:/drama/i,id:"drama",label:"Drama etkinlik cümlesi",field:"Etkinlik adı",eg:"Oyuncak Müzesi",t:"Öğrencilerle ‘’{x}’’ drama etkinliği yapılmıştır. Etkinlikle çocukların canlandırma yapabilme, hayal güçlerinden faydalanarak cansız bir nesnenin hareketlerini taklit edebilme becerisi kazanmaları amaçlanmıştır."},
+ {re:/masal/i,id:"masal",label:"Kitap okuma cümlesi",field:"Kitap adı",eg:"Bal Yanaklar",kfield:"Konu",t:"‘‘{x}’’ isimli kitap okunmuştur. Çocuklara okuma boyunca bilişsel becerilerini geliştirmek amacıyla çeşitli sorular yöneltilmiştir. {k} konusu üzerine konuşulmuştur."}];
+const etkTpls=()=>ETK_TEMPLATES.filter(t=>t.re.test(D().name));
+const tplText=(t,x,k)=>t.t.replace("{x}",x.trim()||"…").replace("{k}",(k||"").trim()||"…");
 const DERS_PRESETS=[{re:/drama/i,items:[{n:"Türkiye’nin Bölgeleri",konu:"Türkiye’nin Bölgeleri",etk:"Osman Hamdi Bey İlkokulu öğrencileri ile sergilenecek olan tiyatronun provası gerçekleştirilmiştir."}]}];
 const dersPresets=()=>DERS_PRESETS.filter(p=>p.re.test(D().name)).flatMap(p=>p.items);
 const presetFor=n=>dersPresets().find(x=>norm(x.n)===norm(n));
@@ -400,6 +405,7 @@ function vEntry(){const e=ctx.entry;const w=D().report.weeks.find(x=>x.id===ctx.
   ${e.game?`<div class="row" style="margin-bottom:8px"><button class="chip hot" data-a="pickGame" style="flex:0 1 auto">${esc(e.game)} ✎</button></div>
    <div class="sent"><b>KONU:</b> <input id="konuIn" placeholder="Konuyu yaz…" value="${esc(e.konu)}" aria-label="Konu cümlesi"></div>
    <div class="sent"><b>ETKİNLİK:</b> <input id="etkIn" placeholder="Etkinliği yaz…" value="${esc(e.etk)}" aria-label="Etkinlik cümlesi"></div>
+   ${etkTpls().length?`<div class="chips" style="margin:2px 0 8px">${etkTpls().map(t=>`<button class="chip hot" data-a="etkTpl" data-v="${t.id}">✎ ${esc(t.label)}</button>`).join("")}</div>`:""}
    ${hasK()?`<button class="toggle" data-a="karsi"><span class="sw ${e.karsi?"on":""}"></span>Karşılıklı oynandı</button>`:""}`
   :`<button class="konubox" data-a="pickGame"><span class="plus big">${IC.plus}</span>${D().isGame?"Oyun seç":"Konu seç"}</button>`}</div>
  <div class="slot pop" style="animation-delay:.16s"><p class="lbl">FOTOĞRAFLAR <span style="font-weight:600">(en çok 3)</span></p>
@@ -436,7 +442,7 @@ function vSettings(){const s=S.settings,dd=ctx.gen?null:D();return band(dd?esc(t
  ${["l1","l2","l3"].map(k=>`<input class="in" data-set="${k}" value="${esc(s[k])}">`).join("")}</div>
  <p class="muted" style="font-size:14px;margin:8px 0 0">Altına tarih satırı ve ders adı otomatik yazılır.</p></div>
  <div class="card pop"><p class="lbl">HAVUZLAR</p><button class="btn ghost wide" data-a="go" data-v="setup">Sınıflarım (${S.classes.length})</button></div>
- <p class="muted" style="text-align:center;font-size:13px;margin:0 0 10px">Sürüm 1.8</p>
+ <p class="muted" style="text-align:center;font-size:13px;margin:0 0 10px">Sürüm 1.9</p>
  <div class="card pop"><p class="lbl">DEPOLAMA</p><div class="status"><i class="${Store.mode==="cloud"?"":"l"}"></i>${Store.mode==="cloud"?"Veriler claude.ai hesabında saklanıyor; telefon değişse de kalır.":"Veriler bu cihazın tarayıcısında saklanıyor."}</div></div>
  </main>`}
 
@@ -560,6 +566,20 @@ async function act(a,el){const d=el?el.dataset:{};buzz();
   closeSheet();const e=ctx.entry;e.cls=d.v;if(view!=="entry")openEntry(ctx.wid,e);else render();break}
  case"clsForce":$("#layer").innerHTML="";if(d.k==="add"){if(!S.classes.includes(d.v))S.classes.push(d.v);save();render()}else act("clsPick",{dataset:{v:d.v,force:1}});break;
  case"pickGame":gameSheet();break;
+ case"etkTpl":{const t=ETK_TEMPLATES.find(x=>x.id===d.v);if(!t)break;const dd=D(),e=ctx.entry;const prev=(dd.fills&&dd.fills[t.id])||"";
+  openSheet(`<h3>${esc(t.label)}</h3><p class="muted" style="margin-top:-4px">Cümlenin geri kalanı sabit; yalnızca boşluğu doldur.</p>
+  <p class="lbl" style="margin-top:10px">${esc(t.field.toUpperCase("tr"))}</p><input class="in" id="tplX" value="${esc(prev)}" placeholder="Örn. ${esc(t.eg)}" enterkeyhint="${t.kfield?"next":"done"}" style="width:100%">
+  ${t.kfield?`<p class="lbl" style="margin-top:10px">${esc(t.kfield.toUpperCase("tr"))}</p><input class="in" id="tplK" value="${esc(e.konu||"")}" placeholder="Örn. Mahremiyet" enterkeyhint="done" style="width:100%">`:""}
+  <p class="sec">Önizleme</p><div class="sent" id="tplPrev" style="display:block;font-weight:600"></div>
+  <button class="btn wide" style="margin-top:14px" data-a="etkTplOk" data-v="${t.id}">Cümleyi ekle</button>`,()=>{
+   const X=$("#tplX"),K=$("#tplK"),upd=()=>{$("#tplPrev").textContent=tplText(t,X.value,K?K.value:"")};
+   X.oninput=upd;if(K)K.oninput=upd;upd();const go=()=>act("etkTplOk",{dataset:{v:t.id}});
+   X.onkeydown=ev=>{if(ev.key==="Enter"){ev.preventDefault();K?K.focus():go()}};if(K)K.onkeydown=ev=>{if(ev.key==="Enter"){ev.preventDefault();go()}};
+   setTimeout(()=>{try{(X.value?K||X:X).focus({preventScroll:true})}catch(_){}},400)});break}
+ case"etkTplOk":{const t=ETK_TEMPLATES.find(x=>x.id===d.v),X=$("#tplX"),K=$("#tplK");if(!t||!X)break;
+  if(!X.value.trim()||(K&&!K.value.trim())){const b=!X.value.trim()?X:K;b.classList.remove("shake");void b.offsetWidth;b.classList.add("shake");b.focus();return}
+  const e=ctx.entry,dd=D();e.etk=tplText(t,X.value,K?K.value:"");if(K&&!(e.konu||"").trim())e.konu=K.value.trim();
+  dd.fills=dd.fills||{};dd.fills[t.id]=X.value.trim();save();closeSheet();render();break}
  case"gNew":{const v=d.v;if(!gamePool().some(g=>norm(g.n)===norm(v)))D().topics.push(v);save();act("gPick",{dataset:{v}});break}
  case"gPick":{const e=ctx.entry;e.game=d.v;
   const prevGame=allEntries().find(x=>x.cls===e.cls&&x.game===d.v);if(prevGame&&e.isNew)e.karsi=prevGame.karsi;
