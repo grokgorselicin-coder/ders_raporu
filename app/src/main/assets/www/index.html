@@ -315,10 +315,11 @@ async function shrink(file){
 
 /* ---------- arama ---------- */
 const ETK_TEMPLATES=[
- {re:/drama/i,id:"drama",label:"Drama etkinlik cümlesi",field:"Etkinlik adı",eg:"Oyuncak Müzesi",t:"Öğrencilerle ‘’{x}’’ drama etkinliği yapılmıştır. Etkinlikle çocukların canlandırma yapabilme, hayal güçlerinden faydalanarak cansız bir nesnenin hareketlerini taklit edebilme becerisi kazanmaları amaçlanmıştır."},
- {re:/masal/i,id:"masal",label:"Kitap okuma cümlesi",field:"Kitap adı",eg:"Bal Yanaklar",kfield:"Konu",t:"‘‘{x}’’ isimli kitap okunmuştur. Çocuklara okuma boyunca bilişsel becerilerini geliştirmek amacıyla çeşitli sorular yöneltilmiştir. {k} konusu üzerine konuşulmuştur."}];
+ {re:/drama/i,id:"drama",label:"Drama etkinlik cümlesi",fields:[{key:"x",label:"Etkinlik adı",eg:"Oyuncak Müzesi"},{key:"y",label:"Kazanım",def:"cansız bir nesnenin hareketlerini taklit edebilme"}],t:"Öğrencilerle ‘’{x}’’ drama etkinliği yapılmıştır. Etkinlikle çocukların canlandırma yapabilme, hayal güçlerinden faydalanarak {y} becerisi kazanmaları amaçlanmıştır."},
+ {re:/masal/i,id:"masal",label:"Kitap okuma cümlesi",fields:[{key:"x",label:"Kitap adı",eg:"Bal Yanaklar"},{key:"k",label:"Konu",eg:"Mahremiyet",from:"konu"}],t:"‘‘{x}’’ isimli kitap okunmuştur. Çocuklara okuma boyunca bilişsel becerilerini geliştirmek amacıyla çeşitli sorular yöneltilmiştir. {k} konusu üzerine konuşulmuştur."}];
 const etkTpls=()=>ETK_TEMPLATES.filter(t=>t.re.test(D().name));
-const tplText=(t,x,k)=>t.t.replace("{x}",x.trim()||"…").replace("{k}",(k||"").trim()||"…");
+const tplText=(t,v)=>t.fields.reduce((a,f)=>a.replace("{"+f.key+"}",(v[f.key]||"").trim()||"…"),t.t);
+const tplInit=(t,e)=>{const sv=(D().fills&&D().fills[t.id])||{};const o=typeof sv==="object"?sv:{};const v={};for(const f of t.fields)v[f.key]=(f.from==="konu"&&(e.konu||"").trim())?e.konu:(o[f.key]!=null?o[f.key]:(f.def||""));return v};
 const DERS_PRESETS=[{re:/drama/i,items:[{n:"Türkiye’nin Bölgeleri",konu:"Türkiye’nin Bölgeleri",etk:"Osman Hamdi Bey İlkokulu öğrencileri ile sergilenecek olan tiyatronun provası gerçekleştirilmiştir."}]}];
 const dersPresets=()=>DERS_PRESETS.filter(p=>p.re.test(D().name)).flatMap(p=>p.items);
 const presetFor=n=>dersPresets().find(x=>norm(x.n)===norm(n));
@@ -566,28 +567,18 @@ async function act(a,el){const d=el?el.dataset:{};buzz();
   closeSheet();const e=ctx.entry;e.cls=d.v;if(view!=="entry")openEntry(ctx.wid,e);else render();break}
  case"clsForce":$("#layer").innerHTML="";if(d.k==="add"){if(!S.classes.includes(d.v))S.classes.push(d.v);save();render()}else act("clsPick",{dataset:{v:d.v,force:1}});break;
  case"pickGame":gameSheet();break;
- case"etkTpl":{const t=ETK_TEMPLATES.find(x=>x.id===d.v);if(!t)break;const dd=D(),e=ctx.entry;const prev=(dd.fills&&dd.fills[t.id])||"";
-  openSheet(`<h3>${esc(t.label)}</h3><p class="muted" style="margin-top:-4px">Cümlenin geri kalanı sabit; yalnızca boşluğu doldur.</p>
-  <p class="lbl" style="margin-top:10px">${esc(t.field.toUpperCase("tr"))}</p><input class="in" id="tplX" value="${esc(prev)}" placeholder="Örn. ${esc(t.eg)}" enterkeyhint="${t.kfield?"next":"done"}" style="width:100%">
-  ${t.kfield?`<p class="lbl" style="margin-top:10px">${esc(t.kfield.toUpperCase("tr"))}</p><input class="in" id="tplK" value="${esc(e.konu||"")}" placeholder="Örn. Mahremiyet" enterkeyhint="done" style="width:100%">`:""}
+ case"etkTpl":{const t=ETK_TEMPLATES.find(x=>x.id===d.v);if(!t)break;const e=ctx.entry,v=tplInit(t,e);
+  openSheet(`<h3>${esc(t.label)}</h3><p class="muted" style="margin-top:-4px">Cümlenin geri kalanı sabit. Hazır gelen değerleri istersen değiştir.</p>
+  ${t.fields.map(f=>`<p class="lbl" style="margin-top:10px">${esc(f.label.toUpperCase("tr"))}</p><input class="in" data-tf="${f.key}" value="${esc(v[f.key])}" ${f.eg?`placeholder="Örn. ${esc(f.eg)}"`:""} style="width:100%">`).join("")}
   <p class="sec">Önizleme</p><div class="sent" id="tplPrev" style="display:block;font-weight:600"></div>
   <button class="btn wide" style="margin-top:14px" data-a="etkTplOk" data-v="${t.id}">Cümleyi ekle</button>`,()=>{
-   const X=$("#tplX"),K=$("#tplK"),upd=()=>{$("#tplPrev").textContent=tplText(t,X.value,K?K.value:"")};
-   X.oninput=upd;if(K)K.oninput=upd;upd();const go=()=>act("etkTplOk",{dataset:{v:t.id}});
-   X.onkeydown=ev=>{if(ev.key==="Enter"){ev.preventDefault();K?K.focus():go()}};if(K)K.onkeydown=ev=>{if(ev.key==="Enter"){ev.preventDefault();go()}};
-   setTimeout(()=>{try{(X.value?K||X:X).focus({preventScroll:true})}catch(_){}},400)});break}
- case"etkTplOk":{const t=ETK_TEMPLATES.find(x=>x.id===d.v),X=$("#tplX"),K=$("#tplK");if(!t||!X)break;
-  if(!X.value.trim()||(K&&!K.value.trim())){const b=!X.value.trim()?X:K;b.classList.remove("shake");void b.offsetWidth;b.classList.add("shake");b.focus();return}
-  const e=ctx.entry,dd=D();e.etk=tplText(t,X.value,K?K.value:"");if(K&&!(e.konu||"").trim())e.konu=K.value.trim();
-  dd.fills=dd.fills||{};dd.fills[t.id]=X.value.trim();save();closeSheet();render();break}
- case"gNew":{const v=d.v;if(!gamePool().some(g=>norm(g.n)===norm(v)))D().topics.push(v);save();act("gPick",{dataset:{v}});break}
- case"gPick":{const e=ctx.entry;e.game=d.v;
-  const prevGame=allEntries().find(x=>x.cls===e.cls&&x.game===d.v);if(prevGame&&e.isNew)e.karsi=prevGame.karsi;
-  const pre=presetFor(d.v);if(pre){e.konu=pre.konu;e.etk=pre.etk;closeSheet();render();break}
-  if(D().auto===false){if(e.isNew||!e.konu){e.konu="";e.etk=""}closeSheet();render();break}
-  e.konu=gameKonu(d.v);e.etk=gameEtk(d.v,e.karsi);closeSheet();render();
-  const k=$("#konuIn"),t=$("#etkIn");if(k&&t){const a1=e.konu,a2=e.etk;k.value="";t.value="";let i=0;const st=()=>{i++;k.value=a1.slice(0,i*2);t.value=i*2>a1.length?a2.slice(0,i*2-a1.length):"";if(i*2<a1.length+a2.length)setTimeout(st,16)};st()}
-  break}
+   const ins=[...document.querySelectorAll("[data-tf]")],cur=()=>Object.fromEntries(ins.map(i=>[i.dataset.tf,i.value])),upd=()=>{$("#tplPrev").textContent=tplText(t,cur())};
+   ins.forEach((i,n)=>{i.oninput=upd;i.onkeydown=ev=>{if(ev.key==="Enter"){ev.preventDefault();n<ins.length-1?ins[n+1].focus():act("etkTplOk",{dataset:{v:t.id}})}}});upd();
+   setTimeout(()=>{try{(ins.find(i=>!i.value.trim())||ins[0]).focus({preventScroll:true})}catch(_){}},400)});break}
+ case"etkTplOk":{const t=ETK_TEMPLATES.find(x=>x.id===d.v);if(!t)break;const ins=[...document.querySelectorAll("[data-tf]")],v=Object.fromEntries(ins.map(i=>[i.dataset.tf,i.value.trim()]));
+  const bad=ins.find(i=>!i.value.trim());if(bad){bad.classList.remove("shake");void bad.offsetWidth;bad.classList.add("shake");bad.focus();return}
+  const e=ctx.entry,dd=D();e.etk=tplText(t,v);for(const f of t.fields)if(f.from==="konu"&&!(e.konu||"").trim())e.konu=v[f.key];
+  dd.fills=dd.fills||{};dd.fills[t.id]=v;save();closeSheet();render();break}
  case"karsi":{const e=ctx.entry;e.karsi=!e.karsi;if(e.etk===gameEtk(e.game,!e.karsi))e.etk=gameEtk(e.game,e.karsi);render();break}
  case"delPh":{const e=ctx.entry;e.photos=e.photos.filter(p=>p!==d.p);if(ctx.newPh.includes(d.p)){ctx.newPh=ctx.newPh.filter(p=>p!==d.p);delete PH[d.p]}else ctx.rmPh.push(d.p);render();break}
  case"saveEntry":{const e=ctx.entry;const w=D().report.weeks.find(x=>x.id===ctx.wid);ctx.busy=true;render();
