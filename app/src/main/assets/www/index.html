@@ -436,7 +436,7 @@ function vSettings(){const s=S.settings,dd=ctx.gen?null:D();return band(dd?esc(t
  ${["l1","l2","l3"].map(k=>`<input class="in" data-set="${k}" value="${esc(s[k])}">`).join("")}</div>
  <p class="muted" style="font-size:14px;margin:8px 0 0">Altına tarih satırı ve ders adı otomatik yazılır.</p></div>
  <div class="card pop"><p class="lbl">HAVUZLAR</p><button class="btn ghost wide" data-a="go" data-v="setup">Sınıflarım (${S.classes.length})</button></div>
- <p class="muted" style="text-align:center;font-size:13px;margin:0 0 10px">Sürüm 1.6</p>
+ <p class="muted" style="text-align:center;font-size:13px;margin:0 0 10px">Sürüm 1.7</p>
  <div class="card pop"><p class="lbl">DEPOLAMA</p><div class="status"><i class="${Store.mode==="cloud"?"":"l"}"></i>${Store.mode==="cloud"?"Veriler claude.ai hesabında saklanıyor; telefon değişse de kalır.":"Veriler bu cihazın tarayıcısında saklanıyor."}</div></div>
  </main>`}
 
@@ -622,7 +622,7 @@ async function buildDocx(list){list=(list&&list.length?list:[D()]).filter(d=>d&&
  for(const [di,dd] of list.entries()){const r=dd.report;
  body+=(di?P(""):"")+P(R(dd.name.toLocaleUpperCase("tr"),{b:1}),{c:1})+P("");
  const weeks=r.weeks.filter(w=>w.entries.length).sort((a,b)=>a.n-b.n);
- for(const w of weeks){body+=P(R(w.n+". HAFTA",{b:1}),{keep:1});
+ for(const [wi,w] of weeks.entries()){body+=P(R((list.length>1?wi+1:w.n)+". HAFTA",{b:1}),{keep:1});
   for(const e of w.entries){body+=P(R("SINIF: ",{b:1})+R(e.cls),{keep:1,after:60})+P(R("KONU: ",{b:1})+R(e.konu),{keep:1,after:60})+P(R("ETKİNLİK: ",{b:1})+R(e.etk),{keep:!!e.photos.length,after:e.photos.length?60:240});
    const ph=[];for(const p of e.photos){const u=await getPhoto(p);if(u)ph.push([u,...await dims(u)])}
    if(ph.length){const H=[0,5.1,4.4,3.6][ph.length]*360000;let ws=ph.map(x=>H*x[1]/x[2]);const tot=ws.reduce((a,b)=>a+b,0)+(ph.length-1)*0.3*360000;const k=Math.min(1,16*360000/tot);
