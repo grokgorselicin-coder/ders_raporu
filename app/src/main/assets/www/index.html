@@ -65,6 +65,15 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px soli
 .list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .item{display:flex;align-items:center;gap:12px;background:var(--soft);border-radius:16px;padding:10px 10px 10px 14px;min-height:54px;animation:rise .45s cubic-bezier(.2,1.3,.4,1) both}
 .item .t{flex:1;font-weight:700}
+.ordlist{display:grid;gap:8px;position:relative}
+.ordrow{display:flex;align-items:center;gap:6px;background:var(--soft);border-radius:16px;padding:6px 6px 6px 2px;min-height:58px;transition:transform .18s ease,box-shadow .18s;-webkit-user-select:none;user-select:none;position:relative}
+.ordrow.drag{transition:none;z-index:5;background:var(--card);box-shadow:0 16px 32px -10px rgba(15,27,61,.55);outline:2px solid var(--blue,#1f4fd8)}
+.ordrow .t{flex:1;min-width:0;font-weight:700;overflow-wrap:anywhere}
+.ordrow .t small{display:block;font-weight:600;color:var(--mute);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.grip{width:42px;height:46px;display:grid;place-items:center;touch-action:none;color:var(--mute);font-size:24px;letter-spacing:-3px;cursor:grab;flex:none;line-height:1}
+.mvs{display:grid;gap:2px;flex:none}
+.mv{width:36px;height:26px;border-radius:9px;background:var(--card);color:var(--mute);font-size:12px;font-weight:800}
+.mv:disabled{opacity:.3}
 .dot{width:14px;height:14px;border-radius:50%;flex:none;box-shadow:inset 0 -2px 0 rgba(0,0,0,.2)}
 .x{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;color:var(--mute)}
 .x svg{width:18px;height:18px}
@@ -417,6 +426,43 @@ function vEntry(){const e=ctx.entry;const w=D().report.weeks.find(x=>x.id===ctx.
 
 const hasRep=x=>!!(x.report&&x.report.weeks.some(w=>w.entries.length));
 function mergeIds(){const all=S.dersler.filter(hasRep).map(x=>x.id);if(!ctx.merge)ctx.merge=new Set(all);if(S.cur&&all.includes(S.cur))ctx.merge.add(S.cur);return S.dersler.filter(x=>ctx.merge.has(x.id)&&all.includes(x.id)).map(x=>x.id)}
+function applyOrder(dd){if(!dd||!dd.report||!dd.clsOrder||!dd.clsOrder.length)return;const rk=c=>{const i=dd.clsOrder.indexOf(c);return i<0?1e6:i};
+ for(const w of dd.report.weeks)w.entries=w.entries.map((e,i)=>[e,i]).sort((a,b)=>rk(a[0].cls)-rk(b[0].cls)||a[1]-b[1]).map(x=>x[0])}
+function saveOrderFromWeek(dd,w){const wk=[];for(const e of w.entries)if(!wk.includes(e.cls))wk.push(e.cls);const L=(dd.clsOrder||[]).slice();for(const c of wk)if(!L.includes(c))L.push(c);
+ const pos=wk.map(c=>L.indexOf(c)).sort((a,b)=>a-b);wk.forEach((c,i)=>{L[pos[i]]=c});dd.clsOrder=L}
+const ordDersler=()=>mergeIds().map(id=>S.dersler.find(x=>x.id===id)).filter(Boolean);
+const ordNeeded=()=>ordDersler().some(d=>d.report.weeks.some(w=>w.entries.length>1));
+function ordCard(){if(!ordNeeded())return"";const saved=ordDersler().some(d=>d.clsOrder&&d.clsOrder.length>1);
+ const st=ctx.ordAsk;let inner;
+ if(st==="skip")inner=`<p style="margin:0 0 10px">Sınıflar eklediğin sırayla yazılacak.</p><button class="btn ghost wide" data-a="ordOpen">Sıralamayı düzenle</button>`;
+ else if(st==="done")inner=`<p style="margin:0 0 10px">Sıralama kaydedildi. Sonraki raporlarda sınıflar böyle dizilecek.</p><button class="btn ghost wide" data-a="ordOpen">Yeniden düzenle</button>`;
+ else inner=`<p style="margin:0 0 4px">Word'de sınıfların sırasını düzenlemek ister misin?</p>${saved?`<p class="muted" style="margin:0 0 10px;font-size:14px">Daha önce kaydettiğin sıraya göre dizildi.</p>`:`<div style="height:6px"></div>`}<div class="row"><button class="btn" data-a="ordOpen">Sırala</button><button class="btn ghost" data-a="ordSkip">Böyle devam et</button></div>`;
+ return `<div class="card pop" style="animation-delay:.12s"><p class="lbl">SINIF SIRASI</p>${inner}</div>`}
+function vOrder(){const L=ordDersler();let any=false;
+ const cards=L.map(d=>{const all=d.report.weeks.filter(w=>w.entries.length).sort((a,b)=>a.n-b.n),ws=all.filter(w=>w.entries.length>1);if(!ws.length)return"";any=true;
+  return `<div class="card pop">${L.length>1?`<p class="lbl">${esc(titleCase(d.name).toLocaleUpperCase("tr"))}</p>`:""}${ws.map((w,wi)=>`<p class="sec" style="${wi?"":"margin-top:0"}">${(L.length>1?all.indexOf(w)+1:w.n)}. hafta</p>
+  <div class="ordlist" data-d="${d.id}" data-w="${w.id}">${w.entries.map((e,i)=>`<div class="ordrow" data-e="${e.id}"><span class="grip" aria-label="Sürükle">⋮⋮</span><span class="t">${esc(e.cls)}<small>${esc(e.konu||e.game||"")}</small></span><span class="mvs"><button class="mv" data-a="ordMv" data-d="${d.id}" data-w="${w.id}" data-e="${e.id}" data-n="-1" aria-label="Yukarı" ${i?"":"disabled"}>▲</button><button class="mv" data-a="ordMv" data-d="${d.id}" data-w="${w.id}" data-e="${e.id}" data-n="1" aria-label="Aşağı" ${i<w.entries.length-1?"":"disabled"}>▼</button></span></div>`).join("")}</div>`).join("")}</div>`}).join("");
+ return band("Sınıfları sırala","Sürükleyerek yerleştir")+`<main class="wrap">
+ <div class="card pop" style="background:var(--soft)"><p style="margin:0">🙂 <b>Küçük bir bilgi:</b> Burada yaptığın sıralamayı hatırlarım. Bir sonraki raporunda sınıflar kendiliğinden bu sıraya göre dizilir. Soldaki <b>⋮⋮</b> tutamacından sürükleyebilir, istersen ok düğmelerini kullanabilirsin.</p></div>
+ ${any?cards:`<div class="card"><p class="muted" style="margin:0">Sıralanacak bir şey yok: her haftada birden fazla sınıf olması gerekiyor.</p></div>`}
+ </main><div class="fab"><button class="btn" data-a="ordDone">Bitti</button></div>`}
+function commitOrder(did,wid,ids){const dd=S.dersler.find(x=>x.id===did);const w=dd&&dd.report.weeks.find(x=>x.id===wid);if(!w)return;
+ const m=new Map(w.entries.map(e=>[e.id,e]));const ne=ids.map(i=>m.get(i)).filter(Boolean);if(ne.length!==w.entries.length)return;w.entries=ne;saveOrderFromWeek(dd,w);save();render()}
+function initDrag(){document.querySelectorAll(".ordlist").forEach(list=>{list.querySelectorAll(".grip").forEach(g=>{g.addEventListener("pointerdown",ev=>{
+ if(ev.button)return;const rows=[...list.querySelectorAll(".ordrow")];if(rows.length<2)return;ev.preventDefault();
+ const row=g.closest(".ordrow"),i0=rows.indexOf(row),sy=window.scrollY;
+ const tops=rows.map(r=>{const b=r.getBoundingClientRect();return{t:b.top+sy,h:b.height}});const gap=tops[1].t-(tops[0].t+tops[0].h);
+ const startPage=ev.clientY+sy;let last=ev.clientY,idx=i0,raf=0,done=false;
+ row.classList.add("drag");try{g.setPointerCapture(ev.pointerId)}catch(_){}buzz();
+ const upd=()=>{const dy=last+window.scrollY-startPage;row.style.transform=`translateY(${dy}px)`;const c=tops[i0].t+tops[i0].h/2+dy;
+  let n=0;rows.forEach((r,j)=>{if(j!==i0&&tops[j].t+tops[j].h/2<c)n++});idx=n;
+  rows.forEach((r,j)=>{if(j===i0)return;let sh=0;if(i0<j&&j<=idx)sh=-(tops[i0].h+gap);else if(idx<=j&&j<i0)sh=tops[i0].h+gap;r.style.transform=sh?`translateY(${sh}px)`:""})};
+ const loop=()=>{if(done)return;if(last<90)window.scrollBy(0,-14);else if(last>innerHeight-120)window.scrollBy(0,14);upd();raf=requestAnimationFrame(loop)};
+ const move=e=>{last=e.clientY};
+ const end=e=>{if(done)return;done=true;cancelAnimationFrame(raf);g.removeEventListener("pointermove",move);g.removeEventListener("pointerup",end);g.removeEventListener("pointercancel",end);
+  rows.forEach(r=>{r.style.transform=""});row.classList.remove("drag");if(e.type==="pointercancel"||idx===i0)return;
+  const ids=rows.map(r=>r.dataset.e);const[m]=ids.splice(i0,1);ids.splice(idx,0,m);commitOrder(list.dataset.d,list.dataset.w,ids)};
+ g.addEventListener("pointermove",move);g.addEventListener("pointerup",end);g.addEventListener("pointercancel",end);loop()})})})}
 function vNote(){const r=D().report;const have=new Set(r.weeks.filter(w=>w.entries.length).map(w=>w.n));const tot=Math.max(totalWeeks(r),...have);
  const miss=[];for(let i=1;i<=tot;i++)if(!have.has(i))miss.push(i);
  const sug=[...miss.map(n=>`${n}. hafta 1 haftalık ara tatildir.`),"Resmi tatil sebebiyle yapılamayan dersler mevcuttur."];
@@ -424,6 +470,7 @@ function vNote(){const r=D().report;const have=new Set(r.weeks.filter(w=>w.entri
  <div class="card pop"><p class="lbl">NOT</p><textarea class="in" id="noteIn" placeholder="Örn. 2. hafta 1 haftalık ara tatildir.">${esc(r.note||"")}</textarea>
  <p class="sec">Öneriler</p><div class="chips">${sug.map(s=>`<button class="chip" data-a="noteChip" data-v="${esc(s)}">+ ${esc(s)}</button>`).join("")}</div></div>
  <div class="card pop" style="animation-delay:.08s"><p class="lbl">ÖZET</p><p style="margin:0">${range(r)} · ${[...have].sort((a,b)=>a-b).map(n=>n+". hafta").join(", ")} · ${allEntries().length} ders · ${allEntries().reduce((a,e)=>a+e.photos.length,0)} fotoğraf</p></div>
+ ${ordCard()}
  ${S.dersler.filter(hasRep).length>1?(()=>{const ids=new Set(mergeIds());return `<div class="card pop" style="animation-delay:.16s"><p class="lbl">TEK WORD DOSYASI</p><p class="muted" style="margin:0 0 8px">Raporu olan dersler aynı dosyada alt alta yer alır. Eski bir raporu dosyaya almak istemiyorsan kapat.</p>
  <div style="display:grid;gap:2px">${S.dersler.filter(hasRep).map(x=>`<button class="toggle" data-a="mergeTog" data-v="${x.id}" style="width:100%;text-align:left"><span class="sw ${ids.has(x.id)?"on":""}"></span><span>${esc(titleCase(x.name))}${x.id===S.cur?" (bu ders)":""}<br><small class="muted" style="font-weight:600">${range(x.report)} · ${x.report.weeks.reduce((n,w)=>n+w.entries.length,0)} kayıt</small></span></button>`).join("")}</div></div>`})():""}
  </main><div class="fab"><button class="btn red" data-a="makeDoc">${IC.doc} Word dosyasını oluştur</button></div>`}
@@ -443,13 +490,14 @@ function vSettings(){const s=S.settings,dd=ctx.gen?null:D();return band(dd?esc(t
  ${["l1","l2","l3"].map(k=>`<input class="in" data-set="${k}" value="${esc(s[k])}">`).join("")}</div>
  <p class="muted" style="font-size:14px;margin:8px 0 0">Altına tarih satırı ve ders adı otomatik yazılır.</p></div>
  <div class="card pop"><p class="lbl">HAVUZLAR</p><button class="btn ghost wide" data-a="go" data-v="setup">Sınıflarım (${S.classes.length})</button></div>
- <p class="muted" style="text-align:center;font-size:13px;margin:0 0 10px">Sürüm 2.0</p>
+ <p class="muted" style="text-align:center;font-size:13px;margin:0 0 10px">Sürüm 2.1</p>
  <div class="card pop"><p class="lbl">DEPOLAMA</p><div class="status"><i class="${Store.mode==="cloud"?"":"l"}"></i>${Store.mode==="cloud"?"Veriler claude.ai hesabında saklanıyor; telefon değişse de kalır.":"Veriler bu cihazın tarayıcısında saklanıyor."}</div></div>
  </main>`}
 
-const VIEWS={dersAdd:vDersAdd,ders:vDers,setup:vSetup,home:vHome,builder:vBuilder,entry:vEntry,note:vNote,done:vDone,settings:vSettings};
+const VIEWS={dersAdd:vDersAdd,ders:vDers,setup:vSetup,home:vHome,builder:vBuilder,entry:vEntry,note:vNote,order:vOrder,done:vDone,settings:vSettings};
 let lastView="",isSame=false;function render(isBack){const A=$("#app");const same=lastView===view;const y=window.scrollY;isSame=same;A.innerHTML=`<div class="view ${isBack?"back":""} ${same?"still":""}" ${same?'style="animation:none"':""}>${VIEWS[view]()}</div>`;window.scrollTo(0,same?y:0);lastView=view;after()}
 function after(){
+ if(view==="order")initDrag();
  document.querySelectorAll("img[data-pid]").forEach(async im=>{const d=await getPhoto(im.dataset.pid);if(d)im.src=d});
  if(view==="setup")typeIt($("#typer"),S.setupDone?"Ders verdiğin sınıfları burada tutuyorum. Yeni bir grup açıldıysa + ile ekle; artık kullanmadığını sil.":"Merhaba! Önce ders verdiğin sınıfları ve grupları ekleyelim. Her birini bir kez yazman yeter; rapor hazırlarken buradan tek dokunuşla seçeceksin. Aşağıdaki kırmızı + düğmesine dokun.");
  if(view==="dersAdd")typeIt($("#typer"),S.dersler.length?"Yeni dersin adını yaz. Her dersin kendi raporu, konu havuzu ve belge başlığı olur.":"Merhaba! Önce dersinin adını yazalım. Bu ad hem belgenin başlığına hem de Word dosyasının adına yazılır. Birden fazla ders verirsen sonra hepsini ekleyebilirsin.");
@@ -599,7 +647,12 @@ async function act(a,el){const d=el?el.dataset:{};buzz();
   const last=document.querySelector(`[data-e="${e.id}"]`);if(last){last.classList.add("pop");last.scrollIntoView({block:"center",behavior:"smooth"})}
   dropDisc();break}
  case"delEntry":ask("Bu ders silinsin mi?",()=>{const w=D().report.weeks.find(x=>x.id===ctx.wid);const e=ctx.entry;w.entries=w.entries.filter(x=>x.id!==e.id);for(const p of e.photos.concat(ctx.rmPh))delPhoto(p);save();view="builder";prev=prev.filter(v=>v!=="entry");render(true)},"Sil");break;
- case"finish":ctx.merge=null;go("note");break;
+ case"finish":ctx.merge=null;ctx.ordAsk="ask";S.dersler.forEach(applyOrder);save();go("note");break;
+ case"ordOpen":go("order");break;
+ case"ordSkip":ctx.ordAsk="skip";render();break;
+ case"ordDone":ctx.ordAsk="done";back();break;
+ case"ordMv":{const dd=S.dersler.find(x=>x.id===d.d),w=dd&&dd.report.weeks.find(x=>x.id===d.w);if(!w)break;const i=w.entries.findIndex(e=>e.id===d.e),j=i+(+d.n);if(i<0||j<0||j>=w.entries.length)break;
+  [w.entries[i],w.entries[j]]=[w.entries[j],w.entries[i]];saveOrderFromWeek(dd,w);save();render();break}
  case"noteChip":{const t=$("#noteIn");t.value=(t.value.trim()?t.value.trim()+" ":"")+d.v;D().report.note=t.value;save();el.classList.add("on");break}
  case"makeDoc":await makeDoc();break;
  case"mergeTog":{if(d.v===S.cur)break;mergeIds();ctx.merge.has(d.v)?ctx.merge.delete(d.v):ctx.merge.add(d.v);render();break}
